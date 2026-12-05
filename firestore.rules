@@ -1,0 +1,724 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global Default-Deny Safety Net
+    // Any collection or document not explicitly matched below is denied.
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Primitive & Path Hardening Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.size() >= 2
+        && slug.size() <= 64
+        && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isEmailVerified() && request.auth.uid == uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Authoritative Identity & Multi-Tenant Isolation Helpers
+    // -------------------------------------------------------------------------
+    function callerDocExists() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function callerDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveVerifiedCaller() {
+      return isEmailVerified()
+        && callerDocExists()
+        && callerDoc().status == 'active';
+    }
+
+    // Super Admin requires BOTH:
+    // 1) Verified Firebase Auth JWT email == 'amoal2030@gmail.com'
+    // 2) Active 'platform_admin' record in users/{uid} (never creatable from client)
+    function isPlatformAdmin() {
+      return isActiveVerifiedCaller()
+        && request.auth.token.email.lower() == 'amoal2030@gmail.com'
+        && callerDoc().role == 'platform_admin';
+    }
+
+    function isOrgMember(orgId) {
+      return isActiveVerifiedCaller()
+        && isValidId(orgId)
+        && callerDoc().organizationId == orgId;
+    }
+
+    function isActiveOrgManager() {
+      return isActiveVerifiedCaller()
+        && callerDoc().role == 'org_manager'
+        && callerDoc().organizationId is string
+        && isValidId(callerDoc().organizationId);
+    }
+
+    function isOrgManager(orgId) {
+      return isOrgMember(orgId)
+        && callerDoc().role == 'org_manager';
+    }
+
+    function isBranchMember(orgId, branchId) {
+      return isOrgMember(orgId)
+        && isValidId(branchId)
+        && callerDoc().branchId == branchId;
+    }
+
+    function isBranchManager(orgId, branchId) {
+      return isBranchMember(orgId, branchId)
+        && callerDoc().role == 'branch_manager';
+    }
+
+    // -------------------------------------------------------------------------
+    // Schema Validation Helpers (Validation Blueprints)
+    // -------------------------------------------------------------------------
+    function isAllowedRole(role) {
+      return role in ['platform_admin', 'org_manager', 'branch_manager', 'staff', 'customer'];
+    }
+
+    function isInvitableRole(role) {
+      return role in ['org_manager', 'branch_manager', 'staff'];
+    }
+
+    function isAllowedAccountStatus(status) {
+      return status in ['active', 'suspended', 'pending'];
+    }
+
+    function isAllowedInviteStatus(status) {
+      return status in ['pending', 'accepted', 'revoked', 'expired'];
+    }
+
+    function isValidPermissionsList(perms) {
+      return perms is list
+        && perms.size() <= 6
+        && perms.hasOnly([
+          'orders:read',
+          'orders:update',
+          'products:read',
+          'products:write',
+          'inventory:update',
+          'reports:read'
+        ])
+        && (perms.size() == 0 || perms[0] is string);
+    }
+
+    function isValidUserDocument(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role',
+          'organizationId', 'branchId', 'permissions',
+          'status', 'emailVerified', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role',
+          'organizationId', 'branchId', 'permissions',
+          'status', 'emailVerified', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email == data.email.lower()
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.displayName is string
+        && data.displayName.trim().size() >= 1
+        && data.displayName.size() <= 80
+        && data.role is string && isAllowedRole(data.role)
+        && (data.organizationId == null || isValidId(data.organizationId))
+        && (data.branchId == null || isValidId(data.branchId))
+        && isValidPermissionsList(data.permissions)
+        && (
+          (data.role == 'platform_admin' && data.email == 'amoal2030@gmail.com' && data.organizationId == null && data.branchId == null && data.permissions.size() == 0)
+          || (data.role == 'customer' && data.organizationId == null && data.branchId == null && data.permissions.size() == 0)
+          || (data.role == 'org_manager' && isValidId(data.organizationId) && data.branchId == null && data.permissions.size() == 0)
+          || (data.role == 'branch_manager' && isValidId(data.organizationId) && isValidId(data.branchId) && data.permissions.size() == 0)
+          || (data.role == 'staff' && isValidId(data.organizationId) && isValidId(data.branchId))
+        )
+        && data.status is string && isAllowedAccountStatus(data.status)
+        && data.emailVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidInvitationDocument(data, code) {
+      return data.keys().hasAll([
+          'code', 'email', 'role', 'organizationId',
+          'branchId', 'permissions', 'status',
+          'expiresAt', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'email', 'role', 'organizationId', 'organizationName',
+          'branchId', 'branchName', 'permissions', 'status',
+          'expiresAt', 'createdByUid', 'createdAt', 'usedByUid', 'usedAt'
+        ])
+        && isValidId(data.code)
+        && data.code == code
+        && data.code.size() >= 6
+        && data.code.size() <= 64
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email == data.email.lower()
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.role is string && isInvitableRole(data.role)
+        && isValidId(data.organizationId)
+        && (
+          (data.role == 'org_manager' && data.branchId == null)
+          || (data.role in ['branch_manager', 'staff'] && isValidId(data.branchId))
+        )
+        && (!('organizationName' in data) || (data.organizationName is string && data.organizationName.trim().size() >= 1 && data.organizationName.size() <= 120))
+        && (!('branchName' in data) || data.branchName == null || (data.branchName is string && data.branchName.trim().size() >= 1 && data.branchName.size() <= 120))
+        && (data.role != 'org_manager' || !('branchName' in data) || data.branchName == null)
+        && isValidPermissionsList(data.permissions)
+        && (data.role == 'staff' || data.permissions.size() == 0)
+        && data.status is string && isAllowedInviteStatus(data.status)
+        && data.expiresAt is timestamp
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && (
+          (
+            data.status == 'accepted'
+            && ('usedByUid' in data) && isValidId(data.usedByUid)
+            && ('usedAt' in data) && data.usedAt is timestamp
+          )
+          || (
+            data.status != 'accepted'
+            && (!('usedByUid' in data) || data.usedByUid == null)
+            && (!('usedAt' in data) || data.usedAt == null)
+          )
+        );
+    }
+
+    function isValidOrganizationDocument(data, orgId) {
+      return data.keys().hasAll([
+          'id', 'name', 'nameEn', 'slug', 'businessType',
+          'contactEmail', 'contactPhone', 'city', 'country',
+          'status', 'managerUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'nameEn', 'slug', 'businessType',
+          'contactEmail', 'contactPhone', 'city', 'country',
+          'status', 'managerUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == orgId
+        && data.name is string
+        && data.name.trim().size() >= 2
+        && data.name.size() <= 120
+        && (data.nameEn == null || (data.nameEn is string && data.nameEn.trim().size() >= 1 && data.nameEn.size() <= 120))
+        && isValidSlug(data.slug)
+        && data.businessType in ['retail', 'restaurant', 'grocery', 'pharmacy', 'services', 'fashion', 'electronics', 'other']
+        && data.contactEmail is string
+        && data.contactEmail.size() >= 3
+        && data.contactEmail.size() <= 254
+        && data.contactEmail == data.contactEmail.lower()
+        && data.contactEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.contactPhone is string
+        && data.contactPhone.size() <= 30
+        && data.city is string
+        && data.city.trim().size() >= 1
+        && data.city.size() <= 80
+        && data.country is string
+        && data.country.trim().size() >= 2
+        && data.country.size() <= 80
+        && data.status in ['active', 'inactive']
+        && (data.managerUid == null || isValidId(data.managerUid))
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreDocument(data, storeId) {
+      return data.keys().hasAll([
+          'id', 'organizationId', 'name', 'nameEn', 'slug',
+          'currency', 'defaultLanguage', 'description', 'status',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'organizationId', 'name', 'nameEn', 'slug',
+          'currency', 'defaultLanguage', 'description', 'status',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == storeId
+        && isValidId(data.organizationId)
+        && data.name is string
+        && data.name.trim().size() >= 2
+        && data.name.size() <= 120
+        && (data.nameEn == null || (data.nameEn is string && data.nameEn.trim().size() >= 1 && data.nameEn.size() <= 120))
+        && isValidSlug(data.slug)
+        && data.currency in ['SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'USD']
+        && data.defaultLanguage in ['ar', 'en']
+        && data.description is string
+        && data.description.size() <= 500
+        && data.status in ['active', 'draft', 'suspended']
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBranchDocument(data, branchId) {
+      return data.keys().hasAll([
+          'id', 'organizationId', 'storeId', 'name', 'city',
+          'address', 'status', 'managerUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'organizationId', 'storeId', 'name', 'city',
+          'address', 'status', 'managerUid', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == branchId
+        && isValidId(data.organizationId)
+        && (data.storeId == null || isValidId(data.storeId))
+        && data.name is string
+        && data.name.trim().size() >= 2
+        && data.name.size() <= 120
+        && data.city is string
+        && data.city.trim().size() >= 1
+        && data.city.size() <= 80
+        && data.address is string
+        && data.address.size() <= 240
+        && data.status in ['active', 'inactive']
+        && (data.managerUid == null || isValidId(data.managerUid))
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{uid}
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      // PII Isolation: Only the verified owner or verified platform admin can read.
+      allow get: if isEmailVerified() && isValidId(uid) && (isOwner(uid) || isPlatformAdmin());
+
+      // Prevent customer directory / email scraping.
+      // Only verified platform_admin may query enterprise personnel records (never customers).
+      allow list: if isPlatformAdmin()
+        && existing().role in ['org_manager', 'branch_manager', 'staff'];
+
+      // Public self-registration creates strictly a 'customer' profile.
+      // platform_admin, org_manager, branch_manager, and staff CANNOT be created via client SDK.
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserDocument(incoming(), uid)
+        && incoming().email == request.auth.token.email.lower()
+        && incoming().role == 'customer'
+        && incoming().organizationId == null
+        && incoming().branchId == null
+        && incoming().permissions.size() == 0
+        && incoming().status == 'active'
+        && incoming().emailVerified == request.auth.token.email_verified
+        && incoming().emailVerified == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time;
+
+      // Updates:
+      // Active verified owner may update displayName and timestamps ONLY.
+      // emailVerified, role, organizationId, branchId, permissions, status are strictly immutable
+      // from Client SDK for ALL callers (including platform_admin).
+      // Sensitive role/scope/status changes MUST run exclusively through trusted Backend (Admin SDK).
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && resource != null
+        && existing().status == 'active'
+        && isValidUserDocument(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().emailVerified == existing().emailVerified
+        && incoming().emailVerified == request.auth.token.email_verified
+        && incoming().role == existing().role
+        && incoming().organizationId == existing().organizationId
+        && incoming().branchId == existing().branchId
+        && incoming().permissions == existing().permissions
+        && incoming().status == existing().status
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt', 'lastLoginAt'
+        ]);
+
+      // Audit preservation: hard delete from client SDK is disabled.
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /invitations/{code}
+    // -------------------------------------------------------------------------
+    match /invitations/{code} {
+      // Single invitation read:
+      // - Platform admin (evaluated first so missing code returns exists()==false cleanly)
+      // - Invited user (verified email matching invitation, pending, and not expired)
+      // - Organization manager of that organization (branch_manager/staff invitations ONLY)
+      allow get: if isEmailVerified()
+        && isValidId(code)
+        && (
+          isPlatformAdmin()
+          || (
+            resource != null
+            && (
+              (
+                existing().email == request.auth.token.email.lower()
+                && existing().status == 'pending'
+                && request.time < existing().expiresAt
+              )
+              || (
+                isOrgManager(existing().organizationId)
+                && existing().role in ['branch_manager', 'staff']
+              )
+            )
+          )
+        );
+
+      // Secure list query:
+      // - Invited user: active non-expired pending invitations matching verified email
+      // - Platform admin: all invitations across organizations
+      // - Org manager: own organization's branch_manager/staff invitations ONLY
+      allow list: if isEmailVerified()
+        && (
+          (
+            existing().email == request.auth.token.email.lower()
+            && existing().status == 'pending'
+            && request.time < existing().expiresAt
+          )
+          || isPlatformAdmin()
+          || (
+            isActiveOrgManager()
+            && existing().organizationId == callerDoc().organizationId
+            && existing().role in ['branch_manager', 'staff']
+          )
+        );
+
+      // Customers and staff/branch managers CANNOT create invitations.
+      // Only platform_admin (any invitable role) or org_manager (branch_manager/staff within own org).
+      // Enforces that the target organization exists (and for branch_manager/staff, that the branch
+      // exists and belongs strictly to incoming().organizationId).
+      allow create: if isEmailVerified()
+        && isValidId(code)
+        && isValidInvitationDocument(incoming(), code)
+        && incoming().status == 'pending'
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().expiresAt > request.time
+        && exists(/databases/$(database)/documents/organizations/$(incoming().organizationId))
+        && (
+          (
+            incoming().role == 'org_manager'
+            && incoming().branchId == null
+            && isPlatformAdmin()
+          )
+          || (
+            incoming().role in ['branch_manager', 'staff']
+            && isValidId(incoming().branchId)
+            && exists(/databases/$(database)/documents/branches/$(incoming().branchId))
+            && get(/databases/$(database)/documents/branches/$(incoming().branchId)).data.organizationId == incoming().organizationId
+            && (
+              isPlatformAdmin()
+              || isOrgManager(incoming().organizationId)
+            )
+          )
+        );
+
+      // Customers CANNOT modify invitations (redemption + role upgrade must run in trusted Backend).
+      // Only platform_admin (any invitable role) or org_manager (branch_manager/staff within own org)
+      // can revoke a still-pending invitation.
+      allow update: if isEmailVerified()
+        && isValidId(code)
+        && isValidInvitationDocument(incoming(), code)
+        && existing().status == 'pending'
+        && incoming().status == 'revoked'
+        && incoming().code == existing().code
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().organizationId == existing().organizationId
+        && incoming().branchId == existing().branchId
+        && incoming().permissions == existing().permissions
+        && incoming().expiresAt == existing().expiresAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && (
+          isPlatformAdmin()
+          || (
+            isOrgManager(existing().organizationId)
+            && existing().role in ['branch_manager', 'staff']
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /organizations/{orgId}
+    // -------------------------------------------------------------------------
+    match /organizations/{orgId} {
+      // Strict multi-tenant isolation: only platform_admin or active members of this org.
+      allow get: if isEmailVerified()
+        && isValidId(orgId)
+        && (isPlatformAdmin() || isOrgMember(orgId));
+
+      // Platform admin may list all organizations; an org_manager may query only their own org.
+      allow list: if isPlatformAdmin()
+        || (isActiveOrgManager() && existing().id == callerDoc().organizationId);
+
+      // Only verified platform_admin can create organizations.
+      // managerUid must start null and can ONLY be assigned by trusted Backend on invitation acceptance.
+      // Atomically enforces slug reservation in /organizationSlugs/{slug}.
+      allow create: if isPlatformAdmin()
+        && isValidId(orgId)
+        && isValidOrganizationDocument(incoming(), orgId)
+        && incoming().managerUid == null
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/organizationSlugs/$(incoming().slug))
+        && getAfter(/databases/$(database)/documents/organizationSlugs/$(incoming().slug)).data.organizationId == orgId;
+
+      // Only verified platform_admin can update organization details or toggle status.
+      // managerUid, id, createdByUid, and createdAt remain immutable from client SDK.
+      // Changing slug requires atomically reserving the new /organizationSlugs/{slug} lock.
+      allow update: if isPlatformAdmin()
+        && isValidId(orgId)
+        && isValidOrganizationDocument(incoming(), orgId)
+        && incoming().id == existing().id
+        && incoming().managerUid == existing().managerUid
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'nameEn', 'slug', 'businessType',
+          'contactEmail', 'contactPhone', 'city', 'country',
+          'status', 'updatedAt'
+        ])
+        && (
+          incoming().slug == existing().slug
+          || (
+            existsAfter(/databases/$(database)/documents/organizationSlugs/$(incoming().slug))
+            && getAfter(/databases/$(database)/documents/organizationSlugs/$(incoming().slug)).data.organizationId == orgId
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /organizationSlugs/{slug}
+    // Atomic Slug Uniqueness Lock for Organizations
+    // -------------------------------------------------------------------------
+    match /organizationSlugs/{slug} {
+      allow get: if isPlatformAdmin() && isValidSlug(slug);
+      allow list: if false;
+
+      allow create: if isPlatformAdmin()
+        && isValidSlug(slug)
+        && incoming().keys().hasAll(['slug', 'organizationId', 'createdByUid', 'createdAt'])
+        && incoming().keys().hasOnly(['slug', 'organizationId', 'createdByUid', 'createdAt'])
+        && incoming().slug == slug
+        && isValidId(incoming().organizationId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/organizations/$(incoming().organizationId))
+        && getAfter(/databases/$(database)/documents/organizations/$(incoming().organizationId)).data.slug == slug;
+
+      allow update: if false;
+
+      // Old slug lock may only be released atomically when the owning organization switches to another slug.
+      allow delete: if isPlatformAdmin()
+        && isValidSlug(slug)
+        && exists(/databases/$(database)/documents/organizations/$(existing().organizationId))
+        && getAfter(/databases/$(database)/documents/organizations/$(existing().organizationId)).data.slug != slug;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /stores/{storeId}
+    // -------------------------------------------------------------------------
+    match /stores/{storeId} {
+      // Strict multi-tenant isolation: only platform_admin or active members of the owning org.
+      allow get: if isEmailVerified()
+        && isValidId(storeId)
+        && (isPlatformAdmin() || isOrgMember(existing().organizationId));
+
+      allow list: if isPlatformAdmin()
+        || (isActiveOrgManager() && existing().organizationId == callerDoc().organizationId);
+
+      // Only verified platform_admin can provision independent stores linked to an organization.
+      // Supports atomic batch/transaction creation alongside /organizations/{orgId} and /storeSlugs/{slug}.
+      allow create: if isPlatformAdmin()
+        && isValidId(storeId)
+        && isValidStoreDocument(incoming(), storeId)
+        && existsAfter(/databases/$(database)/documents/organizations/$(incoming().organizationId))
+        && existsAfter(/databases/$(database)/documents/storeSlugs/$(incoming().slug))
+        && getAfter(/databases/$(database)/documents/storeSlugs/$(incoming().slug)).data.storeId == storeId
+        && getAfter(/databases/$(database)/documents/storeSlugs/$(incoming().slug)).data.organizationId == incoming().organizationId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // organizationId is immutable so a store can never be reassigned across tenants.
+      // Changing slug requires atomically reserving the new /storeSlugs/{slug} lock.
+      allow update: if isPlatformAdmin()
+        && isValidId(storeId)
+        && isValidStoreDocument(incoming(), storeId)
+        && incoming().id == existing().id
+        && incoming().organizationId == existing().organizationId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'nameEn', 'slug', 'currency',
+          'defaultLanguage', 'description', 'status', 'updatedAt'
+        ])
+        && (
+          incoming().slug == existing().slug
+          || (
+            existsAfter(/databases/$(database)/documents/storeSlugs/$(incoming().slug))
+            && getAfter(/databases/$(database)/documents/storeSlugs/$(incoming().slug)).data.storeId == storeId
+            && getAfter(/databases/$(database)/documents/storeSlugs/$(incoming().slug)).data.organizationId == existing().organizationId
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /storeSlugs/{slug}
+    // Atomic Slug Uniqueness Lock for Independent Stores
+    // -------------------------------------------------------------------------
+    match /storeSlugs/{slug} {
+      allow get: if isPlatformAdmin() && isValidSlug(slug);
+      allow list: if false;
+
+      allow create: if isPlatformAdmin()
+        && isValidSlug(slug)
+        && incoming().keys().hasAll(['slug', 'storeId', 'organizationId', 'createdByUid', 'createdAt'])
+        && incoming().keys().hasOnly(['slug', 'storeId', 'organizationId', 'createdByUid', 'createdAt'])
+        && incoming().slug == slug
+        && isValidId(incoming().storeId)
+        && isValidId(incoming().organizationId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/stores/$(incoming().storeId))
+        && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.slug == slug
+        && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.organizationId == incoming().organizationId;
+
+      allow update: if false;
+
+      // Old slug lock may only be released atomically when the owning store switches to another slug.
+      allow delete: if isPlatformAdmin()
+        && isValidSlug(slug)
+        && exists(/databases/$(database)/documents/stores/$(existing().storeId))
+        && getAfter(/databases/$(database)/documents/stores/$(existing().storeId)).data.slug != slug;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /branches/{branchId}
+    // -------------------------------------------------------------------------
+    match /branches/{branchId} {
+      allow get: if isEmailVerified()
+        && isValidId(branchId)
+        && (
+          isPlatformAdmin()
+          || isOrgManager(existing().organizationId)
+          || isBranchMember(existing().organizationId, branchId)
+        );
+
+      allow list: if isPlatformAdmin()
+        || (isActiveOrgManager() && existing().organizationId == callerDoc().organizationId)
+        || (
+          isActiveVerifiedCaller()
+          && callerDoc().role in ['branch_manager', 'staff']
+          && existing().organizationId == callerDoc().organizationId
+          && existing().id == callerDoc().branchId
+        );
+
+      allow create: if isEmailVerified()
+        && isValidId(branchId)
+        && isValidBranchDocument(incoming(), branchId)
+        && exists(/databases/$(database)/documents/organizations/$(incoming().organizationId))
+        && (
+          incoming().storeId == null
+          || (
+            isValidId(incoming().storeId)
+            && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
+            && get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.organizationId == incoming().organizationId
+          )
+        )
+        && incoming().managerUid == null
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isPlatformAdmin()
+          || isOrgManager(incoming().organizationId)
+        );
+
+      allow update: if isEmailVerified()
+        && isValidId(branchId)
+        && isValidBranchDocument(incoming(), branchId)
+        && incoming().id == existing().id
+        && incoming().organizationId == existing().organizationId
+        && incoming().managerUid == existing().managerUid
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeId', 'name', 'city', 'address', 'status', 'updatedAt'
+        ])
+        && (
+          incoming().storeId == null
+          || (
+            isValidId(incoming().storeId)
+            && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
+            && get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.organizationId == existing().organizationId
+          )
+        )
+        && (
+          isPlatformAdmin()
+          || isOrgManager(existing().organizationId)
+        );
+
+      allow delete: if false;
+    }
+  }
+}

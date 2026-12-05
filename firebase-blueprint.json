@@ -1,0 +1,555 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Verified user account profile, role assignment, and enterprise/branch isolation scope.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Immutable lowercase verified email address matching Firebase Auth."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User full display name (must contain at least 1 non-whitespace character)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["platform_admin", "org_manager", "branch_manager", "staff", "customer"],
+          "description": "Authoritative RBAC role (platform_admin restricted exclusively to amoal2030@gmail.com)."
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Assigned organization ID (required for org_manager/branch_manager/staff; null for customer and platform_admin)."
+        },
+        "branchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Assigned branch ID (required for branch_manager/staff; null for org_manager, customer, and platform_admin)."
+        },
+        "permissions": {
+          "type": "array",
+          "description": "Bounded list of granted operational staff permissions (max 6, empty unless role is staff)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended", "pending"],
+          "description": "Account activation status."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Immutable mirror of verified Firebase Auth email_verified state (cannot be altered by the user)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last update."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last login."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "organizationId",
+        "branchId",
+        "permissions",
+        "status",
+        "emailVerified",
+        "createdAt",
+        "updatedAt",
+        "lastLoginAt"
+      ]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Single-use, email-bound onboarding invitation for org_manager, branch_manager, or staff.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique invitation code matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Target lowercase email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["org_manager", "branch_manager", "staff"],
+          "description": "Target role granted upon acceptance."
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target organization ID."
+        },
+        "organizationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Optional non-blank display name of the organization."
+        },
+        "branchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target branch ID (required for branch_manager and staff, null for org_manager)."
+        },
+        "branchName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Optional non-blank display name of the branch (null/omitted for org_manager)."
+        },
+        "permissions": {
+          "type": "array",
+          "description": "Bounded staff operational permissions (empty unless role is staff)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "revoked", "expired"],
+          "description": "Invitation lifecycle status."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp after which the invitation cannot be accepted."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the platform_admin or org_manager who created the invitation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp of invitation creation."
+        },
+        "usedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who redeemed the invitation (required when accepted, null/omitted otherwise)."
+        },
+        "usedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the invitation was redeemed (required when accepted, null/omitted otherwise)."
+        }
+      },
+      "required": [
+        "code",
+        "email",
+        "role",
+        "organizationId",
+        "branchId",
+        "permissions",
+        "status",
+        "expiresAt",
+        "createdByUid",
+        "createdAt"
+      ]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Multi-tenant merchant enterprise managed by Platform Admin and isolated per tenant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique organization document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Primary display name of the organization."
+        },
+        "nameEn": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional English display name of the organization."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe unique lowercase slug for the organization."
+        },
+        "businessType": {
+          "type": "string",
+          "enum": ["retail", "restaurant", "grocery", "pharmacy", "services", "fashion", "electronics", "other"],
+          "description": "Commercial sector classification."
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Primary lowercase business contact email."
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional contact phone number."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Headquarters city."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Country code or name."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Operational activation status of the organization."
+        },
+        "managerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified org_manager assigned via Backend invitation acceptance (null until activated)."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the platform_admin who created the organization."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp of organization creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last organization update."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "nameEn",
+        "slug",
+        "businessType",
+        "contactEmail",
+        "contactPhone",
+        "city",
+        "country",
+        "status",
+        "managerUid",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "Independent digital storefront linked strictly to a single organization.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique store document ID."
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable parent organization ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Storefront display name."
+        },
+        "nameEn": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional English storefront name."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe unique lowercase storefront slug."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["SAR", "AED", "KWD", "QAR", "BHD", "OMR", "USD"],
+          "description": "Primary storefront currency."
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "enum": ["ar", "en"],
+          "description": "Primary storefront language."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Concise storefront description."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "draft", "suspended"],
+          "description": "Storefront publication status."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the platform_admin who provisioned the store."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp of store creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last store update."
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "name",
+        "nameEn",
+        "slug",
+        "currency",
+        "defaultLanguage",
+        "description",
+        "status",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Operational commercial branch isolated to a single organization.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "managerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "storeId",
+        "name",
+        "city",
+        "address",
+        "status",
+        "managerUid",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrganizationSlug": {
+      "title": "OrganizationSlug",
+      "description": "Atomic slug uniqueness lock reserving a lowercase slug for a single organization.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "organizationId", "createdByUid", "createdAt"]
+    },
+    "StoreSlug": {
+      "title": "StoreSlug",
+      "description": "Atomic slug uniqueness lock reserving a lowercase slug for a single independent store.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "storeId", "organizationId", "createdByUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Authoritative user profiles and role bindings isolated per user."
+    },
+    "/invitations/{code}": {
+      "schema": {
+        "$ref": "#/entities/Invitation"
+      },
+      "description": "Single-use email-bound enterprise and branch onboarding invitations."
+    },
+    "/organizations/{orgId}": {
+      "schema": {
+        "$ref": "#/entities/Organization"
+      },
+      "description": "Merchant organizations provisioned by the Platform Super Admin."
+    },
+    "/organizationSlugs/{slug}": {
+      "schema": {
+        "$ref": "#/entities/OrganizationSlug"
+      },
+      "description": "Atomic slug uniqueness locks preventing concurrent duplicate organization slugs."
+    },
+    "/stores/{storeId}": {
+      "schema": {
+        "$ref": "#/entities/Store"
+      },
+      "description": "Independent digital storefronts bound strictly to a single organization."
+    },
+    "/storeSlugs/{slug}": {
+      "schema": {
+        "$ref": "#/entities/StoreSlug"
+      },
+      "description": "Atomic slug uniqueness locks preventing concurrent duplicate store slugs."
+    },
+    "/branches/{branchId}": {
+      "schema": {
+        "$ref": "#/entities/Branch"
+      },
+      "description": "Organization-scoped physical or operational branches."
+    }
+  }
+}
