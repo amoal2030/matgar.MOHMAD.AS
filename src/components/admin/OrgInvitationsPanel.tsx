@@ -8,6 +8,7 @@ import {
 } from '../../services/invitationService';
 import { formatFirestoreErrorMessage } from '../../services/organizationService';
 import type { InvitationRecord, InvitationStatus } from '../../types/auth';
+import { buildInviteUrl } from '../../utils/apiConfig';
 
 interface OrgInvitationsPanelProps {
   invitations: InvitationRecord[];
@@ -47,7 +48,7 @@ export function OrgInvitationsPanel({
   };
 
   const handleCopy = async (code: string) => {
-    const url = `${window.location.origin}/?invite=${encodeURIComponent(code)}`;
+    const url = buildInviteUrl(code);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedCode(code);

@@ -10,6 +10,7 @@ import type {
   UserProfile,
 } from '../types/auth';
 import { parseFirebaseAuthError } from '../utils/authErrors';
+import { resolveApiUrl } from '../utils/apiConfig';
 import { OperationType, attachFirestoreDiagnostic } from '../utils/firestoreErrors';
 import { FIRESTORE_DATABASE_ID, db } from './firebase';
 
@@ -220,7 +221,7 @@ export async function updateUserAccessViaBackend(
 
   try {
     const idToken = await adminUser.getIdToken(true);
-    const response = await fetch(USER_ACCESS_BACKEND_CONTRACT.endpoint, {
+    const response = await fetch(resolveApiUrl(USER_ACCESS_BACKEND_CONTRACT.endpoint), {
       method: USER_ACCESS_BACKEND_CONTRACT.method,
       headers: {
         'Content-Type': 'application/json',

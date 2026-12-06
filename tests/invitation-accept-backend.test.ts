@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { createApiApp } from '../server.ts';
+import { GITHUB_PAGES_ORIGIN, createApiApp } from '../server.ts';
 import type {
   DecodedAuthToken,
   DocRefLike,
@@ -9,6 +9,7 @@ import type {
   ServiceDeps,
   TransactionLike,
 } from '../server/invitationAcceptService.ts';
+import { buildInviteUrl, resolveApiUrl } from '../src/utils/apiConfig.ts';
 
 interface InMemoryStore {
   docs: Map<string, Record<string, unknown>>;
@@ -626,3 +627,115 @@ test(
     });
   }
 );
+
+test('GitHub Pages subpath invite URL and VITE_API_BASE_URL resolver preserve subpath and query', () => {
+  const ghUrl = buildInviteUrl('MJ_ORG_A8K2P9Q4R7M2', {
+    origin: 'https://amoal2030.github.io',
+    basePath: '/matgar.MOHMAD.AS/',
+  });
+  assert.equal(
+    ghUrl,
+    'https://amoal2030.github.io/matgar.MOHMAD.AS/?invite=MJ_ORG_A8K2P9Q4R7M2'
+  );
+
+  const ghUrlNormalized = buildInviteUrl('MJ_ORG_TEST99', {
+    origin: 'https://amoal2030.github.io',
+    basePath: 'matgar.MOHMAD.AS',
+  });
+  assert.equal(
+    ghUrlNormalized,
+    'https://amoal2030.github.io/matgar.MOHMAD.AS/?invite=MJ_ORG_TEST99'
+  );
+
+  assert.equal(
+    resolveApiUrl('/api/invitations/accept', 'https://api.metjar.example.com/'),
+    'https://api.metjar.example.com/api/invitations/accept'
+  );
+  assert.equal(resolveApiUrl('/api/invitations/inspect', ''), '/api/invitations/inspect');
+  assert.equal(resolveApiUrl('/api/invitations/accept', 'invalid-url'), '/api/invitations/accept');
+});
+
+test('CORS allows https://amoal2030.github.io and rejects untrusted origins with 403', async () => {
+  const { deps } = seedBaseFixtures();
+
+  await withTestServer(deps, async (baseUrl) => {
+    const preflightAllowed = await fetch(`${baseUrl}/api/invitations/accept`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: GITHUB_PAGES_ORIGIN,
+        'Access-Control-Request-Method': 'POST',
+      },
+    });
+    assert.equal(preflightAllowed.status, 204);
+    assert.equal(preflightAllowed.headers.get('access-control-allow-origin'), GITHUB_PAGES_ORIGIN);
+
+    const postAllowed = await fetch(`${baseUrl}/api/invitations/accept`, {
+      method: 'POST',
+      headers: {
+        Origin: GITHUB_PAGES_ORIGIN,
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer token_invitee',
+      },
+      body: JSON.stringify({ code: 'MJ_ORG_VALID001' }),
+    });
+    assert.equal(postAllowed.status, 200);
+    assert.equal(postAllowed.headers.get('access-control-allow-origin'), GITHUB_PAGES_ORIGIN);
+
+    const untrustedRes = await fetch(`${baseUrl}/api/invitations/accept`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://evil-attacker.example.com',
+        'Access-Control-Request-Method': 'POST',
+      },
+    });
+    assert.equal(untrustedRes.status, 403);
+    assert.equal(untrustedRes.headers.get('access-control-allow-origin'), null);
+  });
+});
+
+test('Client invitation inspect and accept return clear message when Backend is unavailable (static 404 HTML or network error)', async () => {
+  const { acceptInvitationByCode, inspectInvitationByCode } = await import(
+    '../src/services/invitationService.ts'
+  );
+
+  const mockUser = {
+    uid: 'uid_static_test',
+    email: 'invitee@metjar.test',
+    emailVerified: true,
+    getIdToken: async () => 'fake-client-token',
+  } as unknown as import('firebase/auth').User;
+
+  const originalFetch = globalThis.fetch;
+  try {
+    // 1. Simulate GitHub Pages returning 404 HTML for /api/invitations/*
+    globalThis.fetch = async () =>
+      new Response('<html><body>404 Not Found</body></html>', {
+        status: 404,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+
+    const inspectStatic = await inspectInvitationByCode('MJ_ORG_STATIC01', mockUser);
+    assert.equal(inspectStatic.success, false);
+    assert.equal(inspectStatic.errorCode, 'backend-not-configured');
+    assert.match(inspectStatic.errorMessage || '', /Backend/);
+
+    const acceptStatic = await acceptInvitationByCode('MJ_ORG_STATIC01', mockUser);
+    assert.equal(acceptStatic.success, false);
+    assert.equal(acceptStatic.errorCode, 'backend-not-configured');
+    assert.match(acceptStatic.errorMessage || '', /Backend/);
+
+    // 2. Simulate network failure when backend host is unreachable
+    globalThis.fetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+
+    const inspectNetErr = await inspectInvitationByCode('MJ_ORG_STATIC01', mockUser);
+    assert.equal(inspectNetErr.success, false);
+    assert.equal(inspectNetErr.errorCode, 'backend-not-configured');
+    assert.ok((inspectNetErr.errorMessage || '').length > 10);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+

@@ -17,6 +17,7 @@ import {
   ROLE_LABELS,
 } from '../security/permissions';
 import { FIRESTORE_DATABASE_ID } from '../services/firebase';
+import { getOrganizationById } from '../services/organizationService';
 import type { UserProfile } from '../types/auth';
 
 interface RoleViewProps {
@@ -177,8 +178,7 @@ export function OrgManagerHomeView({ profile, onOpenInvite }: RoleViewProps) {
     const orgId = profile.organizationId;
     if (!orgId) return;
 
-    import('../services/organizationService')
-      .then(({ getOrganizationById }) => getOrganizationById(orgId))
+    getOrganizationById(orgId)
       .then((org) => {
         if (active && org) {
           setOrgName(org.name);

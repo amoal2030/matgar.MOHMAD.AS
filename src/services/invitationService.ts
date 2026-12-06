@@ -24,6 +24,7 @@ import type {
   CreateOrgManagerInviteInput,
 } from '../types/organization';
 import { parseFirebaseAuthError } from '../utils/authErrors';
+import { resolveApiUrl } from '../utils/apiConfig';
 import { OperationType, attachFirestoreDiagnostic } from '../utils/firestoreErrors';
 import { validateEmail, validateInviteCode } from '../utils/validators';
 import { db } from './firebase';
@@ -197,7 +198,7 @@ export async function inspectInvitationByCode(
 
   try {
     const idToken = await currentUser.getIdToken(true);
-    const response = await fetch(INVITATION_BACKEND_CONTRACT.inspectEndpoint, {
+    const response = await fetch(resolveApiUrl(INVITATION_BACKEND_CONTRACT.inspectEndpoint), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -211,7 +212,8 @@ export async function inspectInvitationByCode(
       return {
         success: false,
         errorCode: 'backend-not-configured',
-        errorMessage: 'تعذر الوصول إلى خدمة التحقق من الدعوات في الخادم.',
+        errorMessage:
+          'خدمة التحقق من الدعوات عبر Backend الموثوق غير متاحة في هذه البيئة الثابتة حالياً، ولا يمكن فحص الدعوة أو تفعيلها من المتصفح.',
       };
     }
 
@@ -230,7 +232,8 @@ export async function inspectInvitationByCode(
     return {
       success: false,
       errorCode: parsed.code === 'network-error' ? 'backend-not-configured' : parsed.code,
-      errorMessage: 'تعذر الاتصال بخادم التحقق من الدعوات. حاول مجدداً.',
+      errorMessage:
+        'تعذر الاتصال بخادم التحقق من الدعوات (Backend غير متوفر أو غير مضبوط حالياً). لن يتم تعديل أي صلاحيات من المتصفح.',
     };
   }
 }
@@ -274,7 +277,7 @@ export async function acceptInvitationByCode(
 
   try {
     const idToken = await currentUser.getIdToken(true);
-    const response = await fetch(INVITATION_BACKEND_CONTRACT.acceptEndpoint, {
+    const response = await fetch(resolveApiUrl(INVITATION_BACKEND_CONTRACT.acceptEndpoint), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -289,7 +292,7 @@ export async function acceptInvitationByCode(
         success: false,
         errorCode: 'backend-not-configured',
         errorMessage:
-          'نقطة Backend الموثوقة (POST /api/invitations/accept) غير متاحة حالياً في هذا المسار، ولا يتم تعديل الدور من المتصفح.',
+          'خدمة قبول الدعوات عبر Backend الموثوق (POST /api/invitations/accept) غير متاحة في هذه البيئة الثابتة حالياً، ولا يتم تعديل الدور من المتصفح.',
       };
     }
 

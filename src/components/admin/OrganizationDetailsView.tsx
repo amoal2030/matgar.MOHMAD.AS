@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useLanguage } from '../../hooks/useLanguage';
+import { buildInviteUrl } from '../../utils/apiConfig';
 import {
   createOrgManagerInvitation,
   formatInvitationExpiry,
@@ -411,7 +412,7 @@ export function OrganizationDetailsView({
   };
 
   const handleCopyInviteLink = async (code: string) => {
-    const url = `${window.location.origin}/?invite=${encodeURIComponent(code)}`;
+    const url = buildInviteUrl(code);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedCode(code);

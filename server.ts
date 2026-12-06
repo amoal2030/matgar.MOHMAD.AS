@@ -17,8 +17,26 @@ import {
   type ServiceDeps,
 } from './server/invitationAcceptService.ts';
 
-const PORT = 3000;
+const PORT = process.env.NODE_ENV === 'production' ? Number(process.env.PORT) || 3000 : 3000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const GITHUB_PAGES_ORIGIN = 'https://amoal2030.github.io';
+
+export function buildAllowedCorsOrigins(extraOriginsRaw = process.env.ALLOWED_ORIGINS): Set<string> {
+  const origins = new Set<string>([GITHUB_PAGES_ORIGIN]);
+  if (process.env.NODE_ENV !== 'production') {
+    origins.add('http://localhost:3000');
+    origins.add('http://127.0.0.1:3000');
+  }
+  if (typeof extraOriginsRaw === 'string' && extraOriginsRaw.trim()) {
+    for (const part of extraOriginsRaw.split(',')) {
+      const clean = part.trim().replace(/\/+$/, '');
+      if (clean && /^https?:\/\/[^/\s]+$/i.test(clean)) {
+        origins.add(clean);
+      }
+    }
+  }
+  return origins;
+}
 
 function createFirebaseServiceDeps(): ServiceDeps {
   const adminAuth = getAdminAuth();
@@ -64,10 +82,40 @@ function createFirebaseServiceDeps(): ServiceDeps {
   };
 }
 
-export function createApiApp(customDeps?: ServiceDeps): Express {
+export function createApiApp(customDeps?: ServiceDeps, allowedOrigins = buildAllowedCorsOrigins()): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
+
+  app.use('/api', (req: Request, res: Response, next) => {
+    const originHeader = req.headers.origin;
+    if (typeof originHeader === 'string' && originHeader.length > 0) {
+      res.setHeader('Vary', 'Origin');
+      if (!allowedOrigins.has(originHeader)) {
+        res.status(403).json({
+          success: false,
+          errorCode: 'cors-origin-denied',
+          errorMessage: 'نطاق الطلب غير مصرح له بالوصول إلى خادم مِتجار.',
+        });
+        return;
+      }
+
+      res.setHeader('Access-Control-Allow-Origin', originHeader);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '600');
+
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    } else if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
+    next();
+  });
 
   const resolveDeps = (): ServiceDeps => customDeps ?? createFirebaseServiceDeps();
 
@@ -142,8 +190,13 @@ export async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    app.use('/matgar.MOHMAD.AS', express.static(distDir, { index: false }));
     app.use(express.static(distDir, { index: false }));
-    app.get('*', (_req: Request, res: Response) => {
+    app.get('*', (req: Request, res: Response) => {
+      if (/\.(?:js|css|map|png|jpe?g|svg|ico|webp|woff2?)$/i.test(req.path)) {
+        res.status(404).send('Asset not found.');
+        return;
+      }
       const indexPath = path.join(distDir, 'index.html');
       if (!fs.existsSync(indexPath)) {
         res.status(503).send('Application build not found.');
