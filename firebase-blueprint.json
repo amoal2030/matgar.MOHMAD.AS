@@ -1,555 +1,1392 @@
 {
   "entities": {
+    "Organization": {
+      "title": "Organization",
+      "description": "Multi-tenant business organization entity (store, restaurant, cafe, enterprise)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique organization ID"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Organization trade name"
+        },
+        "taxNumber": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "VAT/Tax registration number (الرقم الضريبي)"
+        },
+        "commercialRegistration": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Commercial registration number"
+        },
+        "activityType": {
+          "type": "string",
+          "enum": ["retail", "restaurant", "supermarket", "services", "other"],
+          "description": "Type of commercial business"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["SAR", "AED", "QAR", "KWD", "USD"],
+          "description": "Base accounting currency"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning manager"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Email of the owning manager"
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Full name of the manager"
+        },
+        "driveFolderId": {
+          "type": "string",
+          "description": "Google Drive folder ID for storing attachments"
+        },
+        "driveConnected": {
+          "type": "boolean",
+          "description": "Whether manager has linked their Google Drive account"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Optional organization active status"
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "enum": ["trial_7d", "1m", "3m", "6m", "1y"],
+          "description": "Assigned subscription duration plan"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["active", "expired", "suspended"],
+          "description": "Subscription lifecycle status"
+        },
+        "subscriptionStartAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp for subscription start"
+        },
+        "subscriptionEndAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp for subscription end"
+        },
+        "subscriptionUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp when subscription was last updated"
+        },
+        "subscriptionUpdatedBy": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Super Admin identifier who last updated the subscription"
+        },
+        "subscriptionNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional administrative note on the subscription"
+        },
+        "branchPricingModel": {
+          "type": "string",
+          "enum": ["per_branch_50_sar", "per_extra_branch_50_sar"],
+          "description": "Branch pricing model identifier (50 SAR/month starting from 1st branch on paid plans)"
+        },
+        "includedBranchesCount": {
+          "type": "number",
+          "description": "Number of included branches (0 for new paid orgs)"
+        },
+        "extraBranchMonthlyFeeSar": {
+          "type": "number",
+          "description": "Monthly SAR fee per billable branch (50 SAR)"
+        },
+        "extraBranchesCount": {
+          "type": "number",
+          "description": "Calculated billable branches count"
+        },
+        "extraBranchesMonthlyTotalSar": {
+          "type": "number",
+          "description": "Estimated monthly total fee in SAR for active billable branches"
+        },
+        "accountSetupFeeSar": {
+          "type": "number",
+          "description": "One-time new manager account/organization setup fee in SAR (80 SAR)"
+        },
+        "setupFeeStatus": {
+          "type": "string",
+          "enum": ["paid", "unpaid", "waived"],
+          "description": "Manual tracking status of the 80 SAR account setup fee"
+        },
+        "setupFeePaidAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Recorded date when the 80 SAR setup fee was paid"
+        },
+        "reactivationFeeSar": {
+          "type": "number",
+          "description": "Organization reactivation fee in SAR after deactivation (10 SAR)"
+        },
+        "reactivationFeeStatus": {
+          "type": "string",
+          "enum": ["paid", "unpaid", "waived"],
+          "description": "Manual tracking status of the 10 SAR reactivation fee"
+        },
+        "billingExempt": {
+          "type": "boolean",
+          "description": "Whether this organization has an official Super-Admin-granted permanent billing exemption"
+        },
+        "billingExemptScope": {
+          "type": "string",
+          "enum": ["full_permanent"],
+          "description": "Scope of permanent billing exemption (all org fees, current branches, and future branches)"
+        },
+        "billingExemptReason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500,
+          "description": "Mandatory administrative reason for granting permanent billing exemption"
+        },
+        "billingExemptGrantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp when permanent billing exemption was granted"
+        },
+        "billingExemptGrantedBy": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Verified Super Admin email who granted the permanent billing exemption"
+        },
+        "billingExemptVerifiedOwnerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Verified org.ownerId bound to the permanent billing exemption (fails closed if owner changes)"
+        },
+        "billingExemptVerifiedOwnerEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Verified normalized lowercase org.ownerEmail bound to the permanent billing exemption"
+        },
+        "billingExemptRevokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp when permanent billing exemption was revoked (if revoked)"
+        },
+        "billingExemptRevokedBy": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Verified Super Admin email who revoked the permanent billing exemption"
+        },
+        "billingExemptRevokeReason": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Administrative reason for revoking permanent billing exemption"
+        },
+        "billingExemptLastAuditLogId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of the atomically linked platformAuditLogs document for the last grant/revoke transition"
+        },
+        "reactivationFeePaidAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Recorded date when the 10 SAR reactivation fee was paid"
+        },
+        "reactivatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the deactivated organization was reactivated by Super Admin"
+        },
+        "reactivatedBy": {
+          "type": "string",
+          "description": "Super Admin email or UID who reactivated the organization"
+        },
+        "deactivationReason": {
+          "type": "string",
+          "enum": ["no_paid_branches", "manual_suspension", "expired"],
+          "description": "Reason why the organization was deactivated"
+        },
+        "noPaidBranchGraceStartedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Start of the 7-day grace window when organization has zero paid branches"
+        },
+        "deactivationDueAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when organization auto-blocks after 7-day no-paid-branch grace"
+        },
+        "deactivatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when organization was deactivated"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": ["id", "name", "activityType", "currency", "ownerEmail", "createdAt"]
+    },
+    "ManagerInvite": {
+      "title": "ManagerInvite",
+      "description": "Verified Google email invitation issued exclusively by Super Admin to bind an organization manager",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Normalized lowercase Google email matching document ID"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Invited manager Google email"
+        },
+        "emailNormalized": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Lowercase trimmed email matching document ID"
+        },
+        "orgId": {
+          "type": "string",
+          "description": "Target organization ID"
+        },
+        "orgName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Target organization display name"
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional manager display name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["manager"],
+          "description": "Assigned role"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "cancelled"],
+          "description": "Invitation status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Invitation creation timestamp"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Super Admin creator identifier"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when invite was claimed"
+        },
+        "acceptedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the manager who claimed the invite"
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when invite was cancelled"
+        }
+      },
+      "required": ["id", "email", "emailNormalized", "orgId", "role", "status", "createdAt", "createdBy", "updatedAt"]
+    },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Verified user account profile, role assignment, and enterprise/branch isolation scope.",
+      "description": "User profile holding tenant affiliation, role, branch, and permissions",
       "type": "object",
       "properties": {
         "uid": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Firebase Auth UID matching the document ID."
+          "description": "Firebase Auth user UID"
+        },
+        "orgId": {
+          "type": "string",
+          "description": "Affiliated organization ID"
         },
         "email": {
           "type": "string",
-          "format": "email",
-          "minLength": 3,
-          "maxLength": 254,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
-          "description": "Immutable lowercase verified email address matching Firebase Auth."
+          "description": "User email address"
         },
         "displayName": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 80,
-          "description": "User full display name (must contain at least 1 non-whitespace character)."
+          "maxLength": 100,
+          "description": "User display name"
         },
         "role": {
           "type": "string",
-          "enum": ["platform_admin", "org_manager", "branch_manager", "staff", "customer"],
-          "description": "Authoritative RBAC role (platform_admin restricted exclusively to amoal2030@gmail.com)."
-        },
-        "organizationId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Assigned organization ID (required for org_manager/branch_manager/staff; null for customer and platform_admin)."
+          "enum": ["manager", "supervisor", "branch_manager", "employee"],
+          "description": "Role within the organization"
         },
         "branchId": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Assigned branch ID (required for branch_manager/staff; null for org_manager, customer, and platform_admin)."
+          "description": "Assigned branch ID for employee or branch manager"
         },
-        "permissions": {
+        "branchIds": {
           "type": "array",
-          "description": "Bounded list of granted operational staff permissions (max 6, empty unless role is staff)."
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "suspended", "pending"],
-          "description": "Account activation status."
-        },
-        "emailVerified": {
-          "type": "boolean",
-          "description": "Immutable mirror of verified Firebase Auth email_verified state (cannot be altered by the user)."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Immutable Firestore server timestamp of profile creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Firestore server timestamp of last update."
-        },
-        "lastLoginAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Firestore server timestamp of last login."
-        }
-      },
-      "required": [
-        "uid",
-        "email",
-        "displayName",
-        "role",
-        "organizationId",
-        "branchId",
-        "permissions",
-        "status",
-        "emailVerified",
-        "createdAt",
-        "updatedAt",
-        "lastLoginAt"
-      ]
-    },
-    "Invitation": {
-      "title": "Invitation",
-      "description": "Single-use, email-bound onboarding invitation for org_manager, branch_manager, or staff.",
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Unique invitation code matching document ID."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "minLength": 3,
-          "maxLength": 254,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
-          "description": "Target lowercase email address."
-        },
-        "role": {
-          "type": "string",
-          "enum": ["org_manager", "branch_manager", "staff"],
-          "description": "Target role granted upon acceptance."
-        },
-        "organizationId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Target organization ID."
-        },
-        "organizationName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Optional non-blank display name of the organization."
-        },
-        "branchId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Target branch ID (required for branch_manager and staff, null for org_manager)."
+          "description": "Optional assigned branch IDs list (single branch enforced for branch_manager)"
         },
         "branchName": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Optional non-blank display name of the branch (null/omitted for org_manager)."
+          "description": "Assigned branch name"
         },
-        "permissions": {
-          "type": "array",
-          "description": "Bounded staff operational permissions (empty unless role is staff)."
-        },
-        "status": {
+        "phone": {
           "type": "string",
-          "enum": ["pending", "accepted", "revoked", "expired"],
-          "description": "Invitation lifecycle status."
+          "maxLength": 25,
+          "description": "Phone number"
         },
-        "expiresAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Firestore Timestamp after which the invitation cannot be accepted."
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether account is currently active"
         },
-        "createdByUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the platform_admin or org_manager who created the invitation."
+        "isArchived": {
+          "type": "boolean",
+          "description": "Soft-archive flag retaining all historical financial and audit records"
         },
-        "createdAt": {
+        "archivedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Immutable Firestore server timestamp of invitation creation."
+          "description": "Timestamp when employee account was archived"
         },
-        "usedByUid": {
+        "archivedBy": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the user who redeemed the invitation (required when accepted, null/omitted otherwise)."
+          "description": "Manager UID who archived the employee account"
         },
-        "usedAt": {
+        "membershipStatus": {
+          "type": "string",
+          "enum": ["active", "archived", "released"],
+          "description": "Explicit membership lifecycle status (omitted on legacy docs and treated as active/archived via isArchived)"
+        },
+        "releasedFromOrgId": {
+          "type": "string",
+          "description": "Previous organization ID preserved when membership was permanently released"
+        },
+        "releasedFromOrgName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Previous organization display name preserved at release time"
+        },
+        "releasedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Firestore server timestamp when the invitation was redeemed (required when accepted, null/omitted otherwise)."
-        }
-      },
-      "required": [
-        "code",
-        "email",
-        "role",
-        "organizationId",
-        "branchId",
-        "permissions",
-        "status",
-        "expiresAt",
-        "createdByUid",
-        "createdAt"
-      ]
-    },
-    "Organization": {
-      "title": "Organization",
-      "description": "Multi-tenant merchant enterprise managed by Platform Admin and isolated per tenant.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Unique organization document ID."
+          "description": "ISO timestamp when membership was permanently released by Super Admin"
         },
-        "name": {
+        "releasedBy": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 120,
-          "description": "Primary display name of the organization."
+          "maxLength": 150,
+          "description": "Verified Super Admin email who executed permanent membership release"
         },
-        "nameEn": {
-          "type": "string",
-          "maxLength": 120,
-          "description": "Optional English display name of the organization."
-        },
-        "slug": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-          "description": "URL-safe unique lowercase slug for the organization."
-        },
-        "businessType": {
-          "type": "string",
-          "enum": ["retail", "restaurant", "grocery", "pharmacy", "services", "fashion", "electronics", "other"],
-          "description": "Commercial sector classification."
-        },
-        "contactEmail": {
-          "type": "string",
-          "format": "email",
-          "minLength": 3,
-          "maxLength": 254,
-          "description": "Primary lowercase business contact email."
-        },
-        "contactPhone": {
-          "type": "string",
-          "maxLength": 30,
-          "description": "Optional contact phone number."
-        },
-        "city": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80,
-          "description": "Headquarters city."
-        },
-        "country": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Country code or name."
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "inactive"],
-          "description": "Operational activation status of the organization."
-        },
-        "managerUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the verified org_manager assigned via Backend invitation acceptance (null until activated)."
-        },
-        "createdByUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the platform_admin who created the organization."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Immutable Firestore server timestamp of organization creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Firestore server timestamp of last organization update."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "nameEn",
-        "slug",
-        "businessType",
-        "contactEmail",
-        "contactPhone",
-        "city",
-        "country",
-        "status",
-        "managerUid",
-        "createdByUid",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "Store": {
-      "title": "Store",
-      "description": "Independent digital storefront linked strictly to a single organization.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Unique store document ID."
-        },
-        "organizationId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Immutable parent organization ID."
-        },
-        "name": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 120,
-          "description": "Storefront display name."
-        },
-        "nameEn": {
-          "type": "string",
-          "maxLength": 120,
-          "description": "Optional English storefront name."
-        },
-        "slug": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-          "description": "URL-safe unique lowercase storefront slug."
-        },
-        "currency": {
-          "type": "string",
-          "enum": ["SAR", "AED", "KWD", "QAR", "BHD", "OMR", "USD"],
-          "description": "Primary storefront currency."
-        },
-        "defaultLanguage": {
-          "type": "string",
-          "enum": ["ar", "en"],
-          "description": "Primary storefront language."
-        },
-        "description": {
+        "releaseReason": {
           "type": "string",
           "maxLength": 500,
-          "description": "Concise storefront description."
+          "description": "Mandatory governance reason recorded at permanent release"
         },
-        "status": {
+        "reassignedAt": {
           "type": "string",
-          "enum": ["active", "draft", "suspended"],
-          "description": "Storefront publication status."
+          "format": "date-time",
+          "description": "ISO timestamp when a released member was re-assigned to a target organization"
         },
-        "createdByUid": {
+        "reassignedBy": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Verified Super Admin email who re-assigned the released member"
+        },
+        "lastMemberOrgHistoryId": {
           "type": "string",
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the platform_admin who provisioned the store."
+          "description": "ID of the atomically linked immutable memberOrgHistory document"
+        },
+        "lastPlatformAuditLogId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of the atomically linked platformAuditLogs document"
         },
         "createdAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Immutable Firestore server timestamp of store creation."
+          "description": "Account creation timestamp"
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Firestore server timestamp of last store update."
+          "description": "Last update timestamp"
         }
       },
-      "required": [
-        "id",
-        "organizationId",
-        "name",
-        "nameEn",
-        "slug",
-        "currency",
-        "defaultLanguage",
-        "description",
-        "status",
-        "createdByUid",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["uid", "orgId", "email", "displayName", "role", "isActive", "createdAt"]
     },
     "Branch": {
       "title": "Branch",
-      "description": "Operational commercial branch isolated to a single organization.",
+      "description": "Commercial branch belonging to an organization",
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "description": "Branch unique ID"
         },
-        "organizationId": {
+        "orgId": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "description": "Parent organization ID"
         },
         "name": {
           "type": "string",
           "minLength": 2,
-          "maxLength": 120
+          "maxLength": 100,
+          "description": "Branch display name"
         },
-        "city": {
+        "code": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 80
+          "maxLength": 20,
+          "description": "Branch code/identifier"
         },
         "address": {
           "type": "string",
-          "maxLength": 240
+          "maxLength": 255,
+          "description": "Physical address"
         },
-        "status": {
+        "phone": {
           "type": "string",
-          "enum": ["active", "inactive"]
+          "maxLength": 25,
+          "description": "Contact telephone"
         },
-        "managerUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        "isActive": {
+          "type": "boolean",
+          "description": "Branch active status"
         },
-        "createdByUid": {
+        "lifecycleStatus": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "enum": ["active", "suspended", "purged_from_db"],
+          "description": "Branch lifecycle status controlled exclusively by Super Admin"
+        },
+        "subscriptionStartAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Branch billing start date"
+        },
+        "feeDueAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Branch next monthly fee due date"
+        },
+        "monthlyFeeSar": {
+          "type": "number",
+          "description": "Monthly branch fee in SAR (50 SAR)"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid", "unpaid", "overdue", "exempt"],
+          "description": "Manual branch payment tracking status"
+        },
+        "lastPaidAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date of last recorded 50 SAR branch payment"
+        },
+        "suspendedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when branch was suspended (starts 30-day grace)"
+        },
+        "gracePeriodEndsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "End of 30-day post-suspension grace window before DB purge eligibility"
+        },
+        "driveBackupVerified": {
+          "type": "boolean",
+          "description": "Whether complete Google Drive backup proof was verified prior to DB purge"
+        },
+        "driveBackupVerifiedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when Google Drive backup completeness was verified"
+        },
+        "purgedFromDbAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when branch records were purged from Firestore DB"
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "Branch creation timestamp"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "Branch last update timestamp"
         }
+      },
+      "required": ["id", "orgId", "name", "code", "isActive", "createdAt"]
+    },
+    "ShiftClosing": {
+      "title": "ShiftClosing",
+      "description": "Daily shift closing financial record with cash, card, and expense reconciliations",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Shift closing unique ID"
+        },
+        "orgId": {
+          "type": "string",
+          "description": "Tenant organization ID"
+        },
+        "branchId": {
+          "type": "string",
+          "description": "Branch ID"
+        },
+        "branchName": {
+          "type": "string",
+          "description": "Branch name snapshot"
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "UID of employee submitting closing"
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Name of employee"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Shift calendar date YYYY-MM-DD"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["morning", "evening"],
+          "description": "Shift timing period"
+        },
+        "cashSales": {
+          "type": "number",
+          "description": "Actual physical cash received"
+        },
+        "cardSales": {
+          "type": "number",
+          "description": "Electronic card POS network sales"
+        },
+        "totalSales": {
+          "type": "number",
+          "description": "Gross sales: cashSales + cardSales"
+        },
+        "expenses": {
+          "type": "number",
+          "description": "Petty cash purchases & expenses"
+        },
+        "remainingInBox": {
+          "type": "number",
+          "description": "Expected drawer cash: cashSales - expenses"
+        },
+        "netPeriod": {
+          "type": "number",
+          "description": "Net period revenue: totalSales - expenses"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Cashier or auditor remarks"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending_review", "approved", "rejected"],
+          "description": "Closing workflow approval status"
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Explanation provided by manager if rejected"
+        },
+        "attachmentIds": {
+          "type": "array",
+          "description": "List of associated receipt attachment IDs"
+        },
+        "reviewedBy": {
+          "type": "string",
+          "description": "UID of manager who reviewed"
+        },
+        "reviewedByName": {
+          "type": "string",
+          "description": "Name of reviewing manager"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Review timestamp"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Submission timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": ["id", "orgId", "branchId", "employeeId", "date", "period", "cashSales", "cardSales", "totalSales", "expenses", "remainingInBox", "netPeriod", "status", "createdAt"]
+    },
+    "Attachment": {
+      "title": "Attachment",
+      "description": "Invoice or POS receipt metadata uploaded for a shift closing or purchase",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Attachment ID"
+        },
+        "orgId": {
+          "type": "string",
+          "description": "Organization ID"
+        },
+        "branchId": {
+          "type": "string",
+          "description": "Branch ID"
+        },
+        "closingId": {
+          "type": "string",
+          "description": "Associated shift closing ID"
+        },
+        "purchaseId": {
+          "type": "string",
+          "description": "Existing associated purchase invoice ID verified via existsAfter/getAfter (when attachment belongs to a purchase)"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Original file name"
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Size in bytes"
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "MIME content type"
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 1024,
+          "pattern": "^(|https://(drive\\.google\\.com|docs\\.google\\.com|firebasestorage\\.googleapis\\.com|storage\\.googleapis\\.com)/.*)$",
+          "description": "Empty or HTTPS URL on allowlisted Drive/Docs/Storage domains (blocks javascript:, http:, data:, untrusted domains)"
+        },
+        "driveFileId": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Google Drive file ID"
+        },
+        "driveWebViewLink": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(|https://(drive\\.google\\.com|docs\\.google\\.com|firebasestorage\\.googleapis\\.com|storage\\.googleapis\\.com)/.*)$",
+          "description": "Empty or HTTPS Google Drive/Docs/Storage view link"
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Uploader UID"
+        },
+        "uploadedByName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Uploader name"
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Upload timestamp"
+        }
+      },
+      "required": ["id", "orgId", "fileName", "uploadedBy", "uploadedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operational log entry for compliance",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Log entry unique ID"
+        },
+        "orgId": {
+          "type": "string",
+          "description": "Organization ID"
+        },
+        "actorId": {
+          "type": "string",
+          "description": "UID of user who performed action"
+        },
+        "actorName": {
+          "type": "string",
+          "description": "Name of actor"
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["manager", "supervisor", "branch_manager", "employee"],
+          "description": "Role of actor"
+        },
+        "action": {
+          "type": "string",
+          "description": "Action executed"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["closing", "branch", "employee", "drive", "organization", "supplier", "purchase"],
+          "description": "Type of affected resource"
+        },
+        "targetId": {
+          "type": "string",
+          "description": "ID of target resource"
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Descriptive details"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Action timestamp"
+        }
+      },
+      "required": ["id", "orgId", "actorId", "actorName", "actorRole", "action", "targetType", "targetId", "timestamp"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Registered supplier entity belonging to an organization",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactPerson": { "type": "string", "maxLength": 120, "description": "Primary supplier contact person" },
+        "companyName": { "type": "string", "maxLength": 150, "description": "Registered supplier company name" },
+        "taxNumber": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "email": { "type": "string", "maxLength": 254 },
+        "address": { "type": "string", "maxLength": 255 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "openingBalance": { "type": "number", "description": "Opening financial balance for supplier" },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "name", "isActive", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Branch-scoped purchase invoice tied to a registered active organization supplier",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "branchId": { "type": "string" },
+        "branchName": { "type": "string", "maxLength": 120 },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "taxNumber": { "type": "string", "maxLength": 40, "description": "Supplier VAT/tax registration number" },
+        "invoiceNumber": { "type": "string", "maxLength": 80, "description": "Vendor purchase invoice reference number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "items": {
+          "type": "array",
+          "maxItems": 1,
+          "description": "Optional inline line items array (proven safe maxItems: 1 under Firestore 1,000-expression cap; each item validates exact 5 keys id/name/quantity/unitPrice/total, roundHalalas(qty*unitPrice)==total, sum(total)==amount; multi-item invoices should use subcollection purchases/{purchaseId}/items/{itemId})"
+        },
+        "amount": { "type": "number", "description": "Pre-discount subtotal in base currency (must strictly equal subtotalAmount when subtotalAmount is present)" },
+        "subtotalAmount": { "type": "number", "description": "Pre-discount subtotal in base currency (must strictly equal amount)" },
+        "discountAmount": { "type": "number", "description": "Non-negative discount amount <= subtotalAmount (2-decimal Halala precision)" },
+        "vatRate": { "type": "number", "description": "Applied VAT percentage in [0, 100] with max 2 decimal places (0.01%)" },
+        "vatAmount": { "type": "number", "description": "Exact pure-integer Halala VAT matching floor((taxableH * round(vatRate*100) + 5000)/10000) with zero Halala tolerance" },
+        "totalAmount": { "type": "number", "description": "Final invoice total: amount - discountAmount + vatAmount" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "card", "transfer", "credit"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "attachmentIds": {
+          "type": "array",
+          "maxItems": 1,
+          "description": "Optional list of associated purchase attachment IDs (maxItems: 1), each verified via getAfter against orgId, branchId, and purchaseId"
+        },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdByRole": { "type": "string", "enum": ["manager", "supervisor", "branch_manager", "employee"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "branchId", "supplierId", "date", "amount", "totalAmount", "paymentMethod", "createdBy", "createdByRole", "createdAt", "updatedAt"]
+    },
+    "PurchaseSubLineItem": {
+      "title": "PurchaseSubLineItem",
+      "description": "Ordered line item stored in /purchases/{purchaseId}/items/{itemId} subcollection (supports up to 100 items: item_0 .. item_99)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^item_([0-9]|[1-9][0-9])$", "description": "Deterministic item document ID matching item_{lineIndex}" },
+        "purchaseId": { "type": "string", "description": "Parent purchase document ID" },
+        "orgId": { "type": "string", "description": "Organization ID matching parent purchase" },
+        "branchId": { "type": "string", "description": "Branch ID matching parent purchase" },
+        "lineIndex": { "type": "integer", "description": "Zero-based item index in [0, 99]" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Item description/name" },
+        "quantity": { "type": "number", "description": "Positive quantity > 0" },
+        "unitPrice": { "type": "number", "description": "Non-negative unit price with max 2 decimal places" },
+        "total": { "type": "number", "description": "Line total matching roundHalalas(quantity * unitPrice)" },
+        "createdBy": { "type": "string", "description": "Creator UID matching auth.uid and parent purchase createdBy" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["id", "purchaseId", "orgId", "branchId", "lineIndex", "name", "quantity", "unitPrice", "total", "createdBy", "createdAt"]
+    },
+    "ClosingArchive": {
+      "title": "ClosingArchive",
+      "description": "Google Drive Excel archive status, revision proof, and SHA-256 verification index for a shift closing",
+      "type": "object",
+      "properties": {
+        "closingId": {
+          "type": "string",
+          "description": "Associated shift closing document ID"
+        },
+        "orgId": {
+          "type": "string",
+          "description": "Organization ID"
+        },
+        "branchId": {
+          "type": "string",
+          "description": "Branch ID"
+        },
+        "yearMonth": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+          "description": "Calendar month YYYY-MM matching closing date"
+        },
+        "archiveStatus": {
+          "type": "string",
+          "enum": ["pending_drive_sync", "archived", "failed", "stale"],
+          "description": "Current Drive Excel archival lifecycle status"
+        },
+        "driveExcelFileId": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Verified Google Drive file ID of the archived Excel workbook"
+        },
+        "driveExcelFileName": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Verified .xlsx file name in Google Drive"
+        },
+        "driveExcelWebViewLink": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Direct Google Drive webViewLink to the archived Excel file"
+        },
+        "driveMonthFolderId": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Parent YYYY-MM folder ID in Google Drive"
+        },
+        "drivePayloadHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 hex digest of canonical closing financial payload"
+        },
+        "driveRevision": {
+          "type": "number",
+          "description": "Positive integer Excel archive revision (1, 2, 3...)"
+        },
+        "previousDriveExcelFileId": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Prior Drive file ID superseded after administrative correction"
+        },
+        "sourceCorrectionAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of parent closing correctedAt associated with this revision"
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when Drive Excel upload and read-back verification succeeded"
+        },
+        "archivedBy": {
+          "type": "string",
+          "description": "UID of verified organization manager/owner who executed archival"
+        },
+        "archiveError": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Error summary when Drive archival fails"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last archive record update timestamp"
+        }
+      },
+      "required": ["closingId", "orgId", "branchId", "yearMonth", "archiveStatus", "updatedAt"]
+    },
+    "PlatformAuditLog": {
+      "title": "PlatformAuditLog",
+      "description": "Immutable Super Admin platform-level audit trail for organizations, invites, billing, member governance, and branch lifecycle actions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "actorUid": { "type": "string" },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["organization", "branch", "invite", "billing", "member"] },
+        "targetId": { "type": "string" },
+        "orgId": { "type": "string" },
+        "details": { "type": "string", "maxLength": 1000 },
+        "metadata": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorEmail", "actorUid", "action", "targetType", "targetId", "details", "timestamp"]
+    },
+    "MemberOrgHistory": {
+      "title": "MemberOrgHistory",
+      "description": "Immutable Super Admin membership lifecycle history recording permanent organization releases and subsequent cross-organization re-assignments without deleting historical operational data",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["released", "assigned"] },
+        "uid": { "type": "string" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "orgId": { "type": "string" },
+        "orgName": { "type": "string", "maxLength": 120 },
+        "previousOrgId": { "type": "string" },
+        "previousOrgName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["supervisor", "branch_manager", "employee"] },
+        "branchId": { "type": "string" },
+        "branchName": { "type": "string", "maxLength": 120 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "effectiveAt": { "type": "string", "format": "date-time" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "auditLogId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eventType", "uid", "email", "displayName", "orgId", "orgName", "role", "effectiveAt", "actorUid", "actorEmail", "reason", "auditLogId", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Role-scoped, tenant-isolated real-time notification document with deterministic dedupKey ID and per-user readBy map",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "dedupKey": { "type": "string", "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["employees", "closings", "schedule_requests", "purchases_suppliers", "org_branches", "security_admin"]
+        },
+        "type": { "type": "string", "maxLength": 80 },
+        "severity": { "type": "string", "enum": ["info", "success", "warning", "critical"] },
+        "audienceScope": {
+          "type": "string",
+          "enum": ["user", "org_manager", "org_supervisor_permission", "branch_manager", "super_admin"]
+        },
+        "orgId": { "type": "string" },
+        "relatedOrgId": { "type": "string" },
+        "branchId": { "type": "string" },
+        "branchName": { "type": "string", "maxLength": 120 },
+        "recipientUid": { "type": "string" },
+        "requiredPermission": { "type": "string", "maxLength": 64 },
+        "secondaryPermission": { "type": "string", "maxLength": 64 },
+        "feedKeys": { "type": "array" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 1000 },
+        "targetType": {
+          "type": "string",
+          "enum": ["employee", "closing", "schedule_request", "purchase", "supplier", "branch", "organization", "drive", "security"]
+        },
+        "targetId": { "type": "string" },
+        "navTarget": { "type": "object" },
+        "readBy": { "type": "object" },
+        "isRead": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "id",
-        "organizationId",
-        "storeId",
-        "name",
-        "city",
-        "address",
-        "status",
-        "managerUid",
-        "createdByUid",
+        "dedupKey",
+        "category",
+        "type",
+        "severity",
+        "audienceScope",
+        "orgId",
+        "feedKeys",
+        "actorUid",
+        "actorName",
+        "actorRole",
+        "title",
+        "body",
+        "readBy",
         "createdAt",
         "updatedAt"
       ]
     },
-    "OrganizationSlug": {
-      "title": "OrganizationSlug",
-      "description": "Atomic slug uniqueness lock reserving a lowercase slug for a single organization.",
+    "Worker": {
+      "title": "Worker",
+      "description": "Permanent tenant-isolated worker profile independent from login accounts with branch transfer history",
       "type": "object",
       "properties": {
-        "slug": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-        },
-        "organizationId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdByUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employeeNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "monthlySalary": { "type": "number" },
+        "monthlySalaryHalalas": { "type": "integer" },
+        "currentBranchId": { "type": "string" },
+        "currentBranchName": { "type": "string", "maxLength": 120 },
+        "hireDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["active", "suspended", "terminated"] },
+        "statusChangedAt": { "type": "string", "format": "date-time" },
+        "statusReason": { "type": "string", "maxLength": 300 },
+        "terminationDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "branchTransferHistory": { "type": "array" },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["slug", "organizationId", "createdByUid", "createdAt"]
+      "required": ["id", "orgId", "fullName", "employeeNumber", "monthlySalary", "monthlySalaryHalalas", "currentBranchId", "currentBranchName", "hireDate", "status", "createdBy", "createdAt", "updatedAt"]
     },
-    "StoreSlug": {
-      "title": "StoreSlug",
-      "description": "Atomic slug uniqueness lock reserving a lowercase slug for a single independent store.",
+    "WorkerAdvance": {
+      "title": "WorkerAdvance",
+      "description": "Branch-bound historical worker cash or bank transfer advance/withdrawal with optional Drive proof metadata",
       "type": "object",
       "properties": {
-        "slug": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-        },
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "organizationId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdByUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "workerId": { "type": "string" },
+        "workerNameSnapshot": { "type": "string", "maxLength": 120 },
+        "workerEmployeeNumberSnapshot": { "type": "string", "maxLength": 40 },
+        "branchId": { "type": "string" },
+        "branchNameSnapshot": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "amountHalalas": { "type": "integer" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "yearMonth": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bank_transfer"] },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "attachmentIds": { "type": "array" },
+        "proofAttachment": { "type": "object" },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "payrollSettledRunId": { "type": "string" },
+        "payrollSettledYearMonth": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdByRole": { "type": "string", "enum": ["manager", "branch_manager"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "editedBy": { "type": "string" },
+        "editedByName": { "type": "string", "maxLength": 120 },
+        "editedAt": { "type": "string", "format": "date-time" },
+        "editReason": { "type": "string", "maxLength": 300 },
+        "cancelledBy": { "type": "string" },
+        "cancelledByName": { "type": "string", "maxLength": 120 },
+        "cancelledAt": { "type": "string", "format": "date-time" },
+        "cancellationReason": { "type": "string", "maxLength": 300 }
       },
-      "required": ["slug", "storeId", "organizationId", "createdByUid", "createdAt"]
+      "required": ["id", "orgId", "workerId", "workerNameSnapshot", "branchId", "branchNameSnapshot", "amount", "amountHalalas", "date", "yearMonth", "paymentMethod", "reason", "status", "createdBy", "createdByName", "createdByRole", "createdAt", "updatedAt"]
+    },
+    "WorkerAddition": {
+      "title": "WorkerAddition",
+      "description": "One-time or monthly recurring bonus or allowance managed exclusively by the organization manager",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "workerId": { "type": "string" },
+        "workerNameSnapshot": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["performance_bonus", "transport_allowance", "housing_allowance", "extra_allowance", "exceptional_bonus", "custom"] },
+        "label": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "recurrence": { "type": "string", "enum": ["one_time", "monthly_recurring"] },
+        "amount": { "type": "number" },
+        "amountHalalas": { "type": "integer" },
+        "targetYearMonth": { "type": "string" },
+        "startYearMonth": { "type": "string" },
+        "endYearMonth": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "stopped", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string" },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "lastChangeReason": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "orgId", "workerId", "workerNameSnapshot", "category", "label", "recurrence", "amount", "amountHalalas", "status", "createdBy", "createdByName", "createdAt", "updatedAt"]
+    },
+    "PayrollRun": {
+      "title": "PayrollRun",
+      "description": "Deterministic monthly payroll settlement header (one per orgId and yearMonth)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "yearMonth": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+        "status": { "type": "string", "enum": ["draft", "approved"] },
+        "workersCount": { "type": "integer" },
+        "totalBaseSalary": { "type": "number" },
+        "totalBaseSalaryHalalas": { "type": "integer" },
+        "totalAdditions": { "type": "number" },
+        "totalAdditionsHalalas": { "type": "integer" },
+        "totalAdvances": { "type": "number" },
+        "totalAdvancesHalalas": { "type": "integer" },
+        "totalCarryOverIn": { "type": "number" },
+        "totalCarryOverInHalalas": { "type": "integer" },
+        "totalGrossEntitlement": { "type": "number" },
+        "totalGrossEntitlementHalalas": { "type": "integer" },
+        "totalDeductions": { "type": "number" },
+        "totalDeductionsHalalas": { "type": "integer" },
+        "totalNetPayable": { "type": "number" },
+        "totalNetPayableHalalas": { "type": "integer" },
+        "totalCarryOverOut": { "type": "number" },
+        "totalCarryOverOutHalalas": { "type": "integer" },
+        "totalPaid": { "type": "number" },
+        "totalPaidHalalas": { "type": "integer" },
+        "totalRemaining": { "type": "number" },
+        "totalRemainingHalalas": { "type": "integer" },
+        "generatedBy": { "type": "string" },
+        "generatedByName": { "type": "string", "maxLength": 120 },
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "approvedBy": { "type": "string" },
+        "approvedByName": { "type": "string", "maxLength": 120 },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "yearMonth", "status", "workersCount", "totalBaseSalary", "totalBaseSalaryHalalas", "totalAdditions", "totalAdditionsHalalas", "totalAdvances", "totalAdvancesHalalas", "totalCarryOverIn", "totalCarryOverInHalalas", "totalGrossEntitlement", "totalGrossEntitlementHalalas", "totalDeductions", "totalDeductionsHalalas", "totalNetPayable", "totalNetPayableHalalas", "totalCarryOverOut", "totalCarryOverOutHalalas", "totalPaid", "totalPaidHalalas", "totalRemaining", "totalRemainingHalalas", "generatedBy", "generatedByName", "generatedAt", "updatedAt"]
+    },
+    "PayrollItem": {
+      "title": "PayrollItem",
+      "description": "Deterministic monthly worker payroll snapshot with exact integer Halala settlement math",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "runId": { "type": "string" },
+        "orgId": { "type": "string" },
+        "yearMonth": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+        "workerId": { "type": "string" },
+        "workerNameSnapshot": { "type": "string", "maxLength": 120 },
+        "employeeNumberSnapshot": { "type": "string", "maxLength": 40 },
+        "branchIdSnapshot": { "type": "string" },
+        "branchNameSnapshot": { "type": "string", "maxLength": 120 },
+        "workerStatusSnapshot": { "type": "string", "enum": ["active", "suspended", "terminated"] },
+        "status": { "type": "string", "enum": ["draft", "approved"] },
+        "baseSalary": { "type": "number" },
+        "baseSalaryHalalas": { "type": "integer" },
+        "additionsSnapshot": { "type": "array" },
+        "additionsTotal": { "type": "number" },
+        "additionsTotalHalalas": { "type": "integer" },
+        "advancesSnapshot": { "type": "array" },
+        "advancesTotal": { "type": "number" },
+        "advancesTotalHalalas": { "type": "integer" },
+        "carryOverIn": { "type": "number" },
+        "carryOverInHalalas": { "type": "integer" },
+        "carryOverSourceItemId": { "type": "string" },
+        "carryOverSourceYearMonth": { "type": "string" },
+        "grossEntitlement": { "type": "number" },
+        "grossEntitlementHalalas": { "type": "integer" },
+        "totalObligations": { "type": "number" },
+        "totalObligationsHalalas": { "type": "integer" },
+        "deductedAmount": { "type": "number" },
+        "deductedAmountHalalas": { "type": "integer" },
+        "netPayable": { "type": "number" },
+        "netPayableHalalas": { "type": "integer" },
+        "carryOverOut": { "type": "number" },
+        "carryOverOutHalalas": { "type": "integer" },
+        "paidAmount": { "type": "number" },
+        "paidAmountHalalas": { "type": "integer" },
+        "remainingPayable": { "type": "number" },
+        "remainingPayableHalalas": { "type": "integer" },
+        "disbursementStatus": { "type": "string", "enum": ["unpaid", "partially_paid", "paid"] },
+        "isAdminCorrected": { "type": "boolean" },
+        "correctionCount": { "type": "integer" },
+        "lastCorrectionReason": { "type": "string", "maxLength": 500 },
+        "lastCorrectedBy": { "type": "string" },
+        "lastCorrectedByName": { "type": "string", "maxLength": 120 },
+        "lastCorrectedAt": { "type": "string", "format": "date-time" },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "runId", "orgId", "yearMonth", "workerId", "workerNameSnapshot", "employeeNumberSnapshot", "branchIdSnapshot", "branchNameSnapshot", "workerStatusSnapshot", "status", "baseSalary", "baseSalaryHalalas", "additionsSnapshot", "additionsTotal", "additionsTotalHalalas", "advancesSnapshot", "advancesTotal", "advancesTotalHalalas", "carryOverIn", "carryOverInHalalas", "grossEntitlement", "grossEntitlementHalalas", "totalObligations", "totalObligationsHalalas", "deductedAmount", "deductedAmountHalalas", "netPayable", "netPayableHalalas", "carryOverOut", "carryOverOutHalalas", "paidAmount", "paidAmountHalalas", "remainingPayable", "remainingPayableHalalas", "disbursementStatus", "createdAt", "updatedAt"]
+    },
+    "PayrollPayment": {
+      "title": "PayrollPayment",
+      "description": "Independent salary disbursement record supporting partial payments, reversal, and Drive proof attachment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "runId": { "type": "string" },
+        "payrollItemId": { "type": "string" },
+        "yearMonth": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+        "workerId": { "type": "string" },
+        "workerNameSnapshot": { "type": "string", "maxLength": 120 },
+        "branchIdSnapshot": { "type": "string" },
+        "branchNameSnapshot": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "amountHalalas": { "type": "integer" },
+        "paymentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bank_transfer"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "attachmentIds": { "type": "array" },
+        "proofAttachment": { "type": "object" },
+        "clientRequestKey": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["recorded", "reversed"] },
+        "recordedBy": { "type": "string" },
+        "recordedByName": { "type": "string", "maxLength": 120 },
+        "recordedAt": { "type": "string", "format": "date-time" },
+        "reversedBy": { "type": "string" },
+        "reversedByName": { "type": "string", "maxLength": 120 },
+        "reversedAt": { "type": "string", "format": "date-time" },
+        "reversalReason": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "orgId", "runId", "payrollItemId", "yearMonth", "workerId", "workerNameSnapshot", "branchIdSnapshot", "branchNameSnapshot", "amount", "amountHalalas", "paymentDate", "paymentMethod", "status", "recordedBy", "recordedByName", "recordedAt"]
+    },
+    "PayrollAuditLog": {
+      "title": "PayrollAuditLog",
+      "description": "Strictly append-only, immutable audit trail for all Workers & Payroll operations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orgId": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["manager", "branch_manager"] },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["worker", "worker_advance", "worker_addition", "payroll_run", "payroll_item", "payroll_payment"] },
+        "targetId": { "type": "string" },
+        "workerId": { "type": "string" },
+        "branchId": { "type": "string" },
+        "yearMonth": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+        "reason": { "type": "string", "maxLength": 500 },
+        "previousValues": { "type": "object" },
+        "newValues": { "type": "object" },
+        "details": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "actorId", "actorName", "actorRole", "action", "targetType", "targetId", "details", "timestamp"]
     }
   },
   "firestore": {
-    "/users/{uid}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
-      "description": "Authoritative user profiles and role bindings isolated per user."
-    },
-    "/invitations/{code}": {
-      "schema": {
-        "$ref": "#/entities/Invitation"
-      },
-      "description": "Single-use email-bound enterprise and branch onboarding invitations."
-    },
     "/organizations/{orgId}": {
-      "schema": {
-        "$ref": "#/entities/Organization"
-      },
-      "description": "Merchant organizations provisioned by the Platform Super Admin."
+      "schema": "Organization",
+      "description": "Organization documents keyed by orgId"
     },
-    "/organizationSlugs/{slug}": {
-      "schema": {
-        "$ref": "#/entities/OrganizationSlug"
-      },
-      "description": "Atomic slug uniqueness locks preventing concurrent duplicate organization slugs."
+    "/managerInvites/{inviteEmail}": {
+      "schema": "ManagerInvite",
+      "description": "Super Admin issued manager email invitations keyed by normalized email"
     },
-    "/stores/{storeId}": {
-      "schema": {
-        "$ref": "#/entities/Store"
-      },
-      "description": "Independent digital storefronts bound strictly to a single organization."
-    },
-    "/storeSlugs/{slug}": {
-      "schema": {
-        "$ref": "#/entities/StoreSlug"
-      },
-      "description": "Atomic slug uniqueness locks preventing concurrent duplicate store slugs."
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles keyed by auth UID"
     },
     "/branches/{branchId}": {
-      "schema": {
-        "$ref": "#/entities/Branch"
-      },
-      "description": "Organization-scoped physical or operational branches."
+      "schema": "Branch",
+      "description": "Store branches belonging to an organization"
+    },
+    "/closings/{closingId}": {
+      "schema": "ShiftClosing",
+      "description": "Daily shift closings"
+    },
+    "/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Organization suppliers"
+    },
+    "/purchases/{purchaseId}": {
+      "schema": "Purchase",
+      "description": "Branch-scoped purchases"
+    },
+    "/purchases/{purchaseId}/items/{itemId}": {
+      "schema": "PurchaseSubLineItem",
+      "description": "Ordered purchase invoice line items subcollection (item_0 .. item_99, up to 100 items)"
+    },
+    "/attachments/{attachmentId}": {
+      "schema": "Attachment",
+      "description": "Receipt and invoice attachment metadata"
+    },
+    "/auditLogs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Immutable administrative audit log events"
+    },
+    "/closingArchives/{closingId}": {
+      "schema": "ClosingArchive",
+      "description": "Google Drive Excel archival index keyed by closingId"
+    },
+    "/platformAuditLogs/{logId}": {
+      "schema": "PlatformAuditLog",
+      "description": "Immutable Super Admin platform audit trail"
+    },
+    "/memberOrgHistory/{historyId}": {
+      "schema": "MemberOrgHistory",
+      "description": "Immutable Super Admin record of permanent member releases and cross-organization re-assignments"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "AppNotification",
+      "description": "Role-scoped real-time notifications with deterministic deduplicated IDs and per-user read tracking"
+    },
+    "/workers/{workerId}": {
+      "schema": "Worker",
+      "description": "Permanent tenant-isolated worker profiles with branch transfer history"
+    },
+    "/workerAdvances/{advanceId}": {
+      "schema": "WorkerAdvance",
+      "description": "Branch-bound worker cash/bank advances and withdrawals"
+    },
+    "/workerAdditions/{additionId}": {
+      "schema": "WorkerAddition",
+      "description": "One-time and recurring worker bonuses and allowances"
+    },
+    "/payrollRuns/{runId}": {
+      "schema": "PayrollRun",
+      "description": "Monthly payroll settlement runs (one per organization per month)"
+    },
+    "/payrollItems/{itemId}": {
+      "schema": "PayrollItem",
+      "description": "Per-worker monthly payroll statements and frozen approved snapshots"
+    },
+    "/payrollPayments/{paymentId}": {
+      "schema": "PayrollPayment",
+      "description": "Salary disbursement payments and documented reversals"
+    },
+    "/payrollAuditLogs/{logId}": {
+      "schema": "PayrollAuditLog",
+      "description": "Strictly immutable audit log trail for all Workers & Payroll operations"
     }
   }
 }

@@ -1,0 +1,292 @@
+    // =========================================================================
+    // Central Archive Engine (3 Collections — Multi-Tenant Isolated & Verified)
+    // Collections: archiveIndexes, archiveRuns, archiveConfigs
+    // =========================================================================
+
+    function isArchiveOrgOwner(targetOrgId) {
+      return isValidId(targetOrgId) &&
+        targetOrgId != 'platform' &&
+        isOrgManager(targetOrgId) &&
+        exists(/databases/$(database)/documents/organizations/$(targetOrgId)) &&
+        get(/databases/$(database)/documents/organizations/$(targetOrgId)).data.ownerId == request.auth.uid;
+    }
+
+    // Query-compatible manager list check (u.orgId != 'platform' evaluates on the constant user doc so
+    // single-field `where('orgId', '==', orgId)` succeeds without requiring a composite index).
+    function isArchiveOrgManagerForList(docOrgId) {
+      let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        'isActive' in u &&
+        'role' in u &&
+        'orgId' in u &&
+        u.isActive == true &&
+        u.role == 'manager' &&
+        u.orgId is string &&
+        u.orgId != 'platform' &&
+        u.orgId == docOrgId &&
+        isOrgSubActiveFast(u.orgId);
+    }
+
+    function isArchiveBranchInOrg(branchId, targetOrgId) {
+      return isValidId(branchId) &&
+        exists(/databases/$(database)/documents/branches/$(branchId)) &&
+        get(/databases/$(database)/documents/branches/$(branchId)).data.orgId == targetOrgId;
+    }
+
+    function isValidArchiveDriveUrl(val) {
+      return val is string && (
+        val == '' ||
+        (val.size() <= 500 && val.matches('^https://drive\\.google\\.com/(file/d/|drive/folders/|drive/u/[0-9]+/folders/|open\\?id=).*$'))
+      );
+    }
+
+    function isValidSha256Hex(val) {
+      return val is string && val.size() == 64 && val.matches('^[0-9a-f]{64}$');
+    }
+
+    function isValidArchiveTrigger(v) {
+      return v in ['manual_platform', 'manual_org', 'auto_period_close', 'auto_periodic'];
+    }
+
+    function isValidArchiveRunStatus(v) {
+      return v in ['running', 'completed', 'completed_with_pending_auth', 'partial', 'failed', 'cancelled'];
+    }
+
+    function archiveIndexAllowedKeys() {
+      return [
+        'id', 'orgId', 'orgName', 'branchId', 'branchName', 'sectionId',
+        'collections', 'isMasterSnapshot', 'period', 'slotKey',
+        'driveFileId', 'driveFileName', 'driveFolderId', 'driveFolderPath', 'driveWebViewLink',
+        'status', 'recordCount', 'recordIdsSha256', 'checksumSha256', 'fileSizeBytes',
+        'totals', 'schemaVersion', 'trigger', 'lastRunId',
+        'verifiedAt', 'verifiedByUid', 'purgedCount', 'purgedAt', 'purgeSkippedReason',
+        'createdAt', 'updatedAt'
+      ];
+    }
+
+    function archiveIndexRequiredKeys() {
+      return [
+        'id', 'orgId', 'orgName', 'branchId', 'branchName', 'sectionId',
+        'collections', 'isMasterSnapshot', 'period', 'slotKey',
+        'driveFileId', 'driveFileName', 'driveFolderId', 'driveFolderPath', 'driveWebViewLink',
+        'status', 'recordCount', 'recordIdsSha256', 'checksumSha256', 'fileSizeBytes',
+        'totals', 'schemaVersion', 'trigger', 'lastRunId',
+        'verifiedAt', 'verifiedByUid', 'purgedCount',
+        'createdAt', 'updatedAt'
+      ];
+    }
+
+    function isValidArchiveIndex(d, indexId) {
+      return d.keys().hasAll(archiveIndexRequiredKeys()) &&
+        d.keys().hasOnly(archiveIndexAllowedKeys()) &&
+        d.id == indexId &&
+        isValidId(d.orgId) && d.orgId != 'platform' &&
+        reqStr(d.orgName, 1, 200) &&
+        (d.branchId == null || isValidId(d.branchId)) &&
+        optNullStr(d, 'branchName', 200) &&
+        isValidId(d.sectionId) &&
+        d.collections is list && d.collections.size() >= 1 && d.collections.size() <= 10 &&
+        d.collections[0] is string && d.collections[0].size() >= 1 && d.collections[0].size() <= 120 &&
+        d.isMasterSnapshot is bool &&
+        isValidYearMonth(d.period) &&
+        reqStr(d.slotKey, 10, 64) && d.slotKey.matches('^slot_[0-9a-f]{32}$') &&
+        isValidDriveId(d.driveFileId) &&
+        reqStr(d.driveFileName, 1, 255) &&
+        isValidDriveId(d.driveFolderId) &&
+        reqStr(d.driveFolderPath, 1, 600) &&
+        isValidArchiveDriveUrl(d.driveWebViewLink) &&
+        d.status == 'verified' &&
+        d.recordCount is int && d.recordCount >= 0 && d.recordCount <= 1000000 &&
+        isValidSha256Hex(d.recordIdsSha256) &&
+        isValidSha256Hex(d.checksumSha256) &&
+        d.fileSizeBytes is int && d.fileSizeBytes >= 0 && d.fileSizeBytes <= 536870912 &&
+        d.totals is map && d.totals.keys().size() <= 30 &&
+        d.schemaVersion == '1.0' &&
+        isValidArchiveTrigger(d.trigger) &&
+        isValidId(d.lastRunId) &&
+        isValidIsoTimestamp(d.verifiedAt) &&
+        d.verifiedByUid is string && d.verifiedByUid == request.auth.uid &&
+        d.purgedCount is int && d.purgedCount >= 0 && d.purgedCount <= 1000000 &&
+        (!('purgedAt' in d) || d.purgedAt == null || isValidIsoTimestamp(d.purgedAt)) &&
+        optNullStr(d, 'purgeSkippedReason', 120) &&
+        isValidIsoTimestamp(d.createdAt) &&
+        isValidIsoTimestamp(d.updatedAt);
+    }
+
+    // 1. Compact Verified Archive Indexes (`archiveIndexes/{indexId}`)
+    match /archiveIndexes/{indexId} {
+      allow get: if isAuthId(indexId) && (
+        isSuperAdmin() ||
+        (resource != null && isOrgManager(existing().orgId))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isArchiveOrgManagerForList(existing().orgId)
+      );
+      allow create: if isAuthId(indexId) &&
+        isVerifiedEmailUser() &&
+        isValidArchiveIndex(incoming(), indexId) &&
+        exists(/databases/$(database)/documents/organizations/$(incoming().orgId)) &&
+        (incoming().branchId == null || isArchiveBranchInOrg(incoming().branchId, incoming().orgId)) &&
+        (isSuperAdmin() || (isArchiveOrgOwner(incoming().orgId) && isOrgSubActiveFast(incoming().orgId)));
+      allow update: if isAuthId(indexId) &&
+        isVerifiedEmailUser() &&
+        isValidArchiveIndex(incoming(), indexId) &&
+        incoming().id == existing().id &&
+        incoming().orgId == existing().orgId &&
+        incoming().branchId == existing().branchId &&
+        incoming().sectionId == existing().sectionId &&
+        incoming().isMasterSnapshot == existing().isMasterSnapshot &&
+        incoming().period == existing().period &&
+        incoming().slotKey == existing().slotKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().purgedCount >= existing().purgedCount &&
+        incoming().verifiedAt >= existing().verifiedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'orgName', 'branchName', 'collections', 'driveFileId', 'driveFileName',
+          'driveFolderId', 'driveFolderPath', 'driveWebViewLink', 'recordCount',
+          'recordIdsSha256', 'checksumSha256', 'fileSizeBytes', 'totals',
+          'trigger', 'lastRunId', 'verifiedAt', 'verifiedByUid',
+          'purgedCount', 'purgedAt', 'purgeSkippedReason', 'updatedAt'
+        ]) &&
+        (isSuperAdmin() || (isArchiveOrgOwner(existing().orgId) && isOrgSubActiveFast(existing().orgId)));
+      // Archive indexes are immutable audit references — never deleted from clients
+      allow delete: if false;
+    }
+
+    function archiveRunAllowedKeys() {
+      return [
+        'id', 'scope', 'orgId', 'trigger', 'status', 'actorUid', 'actorEmail',
+        'startedAt', 'finishedAt', 'purgeRequested', 'includeCurrentPeriod',
+        'orgsTotal', 'orgsArchived', 'orgsUpToDate', 'orgsAwaitingOwnerAuth',
+        'orgsDriveNotConnected', 'orgsFailed', 'branchesScanned',
+        'chunksTotal', 'chunksCompleted', 'chunksFailed',
+        'recordsArchived', 'filesUploaded', 'filesUpdated', 'filesReused',
+        'bytesArchived', 'recordsPurged',
+        'indexPersistenceUnavailable', 'rulesNotDeployedNotice',
+        'orgResults', 'errors', 'persistedToFirestore'
+      ];
+    }
+
+    function archiveRunRequiredKeys() {
+      return [
+        'id', 'scope', 'orgId', 'trigger', 'status', 'actorUid', 'actorEmail',
+        'startedAt', 'finishedAt', 'purgeRequested', 'includeCurrentPeriod',
+        'orgsTotal', 'orgsArchived', 'orgsUpToDate', 'orgsAwaitingOwnerAuth',
+        'orgsDriveNotConnected', 'orgsFailed', 'branchesScanned',
+        'chunksTotal', 'chunksCompleted', 'chunksFailed',
+        'recordsArchived', 'filesUploaded', 'filesUpdated', 'filesReused',
+        'bytesArchived', 'recordsPurged',
+        'indexPersistenceUnavailable', 'orgResults', 'errors'
+      ];
+    }
+
+    function isValidArchiveRun(d, runId) {
+      return d.keys().hasAll(archiveRunRequiredKeys()) &&
+        d.keys().hasOnly(archiveRunAllowedKeys()) &&
+        d.id == runId &&
+        d.scope in ['platform', 'organization'] &&
+        ((d.scope == 'platform' && d.orgId == 'platform' && d.trigger == 'manual_platform') ||
+         (d.scope == 'organization' && isValidId(d.orgId) && d.orgId != 'platform' && d.trigger in ['manual_org', 'auto_period_close', 'auto_periodic'])) &&
+        isValidArchiveTrigger(d.trigger) &&
+        isValidArchiveRunStatus(d.status) &&
+        d.actorUid is string && d.actorUid == request.auth.uid &&
+        reqStr(d.actorEmail, 3, 254) && isAuthEmailStr(d.actorEmail) &&
+        isValidIsoTimestamp(d.startedAt) &&
+        isValidIsoTimestamp(d.finishedAt) &&
+        d.finishedAt >= d.startedAt &&
+        d.purgeRequested is bool &&
+        d.includeCurrentPeriod is bool &&
+        optInt(d, 'orgsTotal', 0, 10000) &&
+        optInt(d, 'orgsArchived', 0, 10000) &&
+        optInt(d, 'orgsUpToDate', 0, 10000) &&
+        optInt(d, 'orgsAwaitingOwnerAuth', 0, 10000) &&
+        optInt(d, 'orgsDriveNotConnected', 0, 10000) &&
+        optInt(d, 'orgsFailed', 0, 10000) &&
+        optInt(d, 'branchesScanned', 0, 50000) &&
+        optInt(d, 'chunksTotal', 0, 100000) &&
+        optInt(d, 'chunksCompleted', 0, 100000) &&
+        optInt(d, 'chunksFailed', 0, 100000) &&
+        optInt(d, 'recordsArchived', 0, 10000000) &&
+        optInt(d, 'filesUploaded', 0, 100000) &&
+        optInt(d, 'filesUpdated', 0, 100000) &&
+        optInt(d, 'filesReused', 0, 100000) &&
+        d.bytesArchived is int && d.bytesArchived >= 0 && d.bytesArchived <= 1099511627776 &&
+        optInt(d, 'recordsPurged', 0, 10000000) &&
+        d.indexPersistenceUnavailable is bool &&
+        optNullStr(d, 'rulesNotDeployedNotice', 600) &&
+        d.orgResults is list && d.orgResults.size() <= 100 &&
+        (d.orgResults.size() == 0 || d.orgResults[0] is map) &&
+        d.errors is list && d.errors.size() <= 100 &&
+        (d.errors.size() == 0 || d.errors[0] is map) &&
+        optBool(d, 'persistedToFirestore');
+    }
+
+    // 2. Append-Only Archive Run Logs (`archiveRuns/{runId}`)
+    match /archiveRuns/{runId} {
+      allow get: if isAuthId(runId) && (
+        isSuperAdmin() ||
+        (resource != null && existing().scope == 'organization' && existing().orgId != 'platform' && isOrgManager(existing().orgId))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isArchiveOrgManagerForList(existing().orgId)
+      );
+      allow create: if isAuthId(runId) &&
+        isVerifiedEmailUser() &&
+        isValidArchiveRun(incoming(), runId) && (
+          isSuperAdmin() ||
+          (incoming().scope == 'organization' && isArchiveOrgOwner(incoming().orgId) && isOrgSubActiveFast(incoming().orgId))
+        );
+      // Run history records are immutable audit logs
+      allow update, delete: if false;
+    }
+
+    function archiveConfigKeys() {
+      return [
+        'orgId', 'autoArchiveOnPeriodClose', 'autoPeriodicEnabled',
+        'retentionDays', 'periodicIntervalHours', 'purgeVerifiedDetails',
+        'lastAutoRunAt', 'lastAutoRunStatus', 'updatedAt', 'updatedByUid'
+      ];
+    }
+
+    function isValidArchiveConfig(d, orgId) {
+      return d.keys().hasAll(archiveConfigKeys()) &&
+        d.keys().hasOnly(archiveConfigKeys()) &&
+        d.orgId == orgId &&
+        d.autoArchiveOnPeriodClose is bool &&
+        d.autoPeriodicEnabled is bool &&
+        d.retentionDays is int && d.retentionDays >= 0 && d.retentionDays <= 3650 &&
+        d.periodicIntervalHours is int && d.periodicIntervalHours >= 1 && d.periodicIntervalHours <= 720 &&
+        d.purgeVerifiedDetails is bool &&
+        (d.lastAutoRunAt == null || isValidIsoTimestamp(d.lastAutoRunAt)) &&
+        (d.lastAutoRunStatus == null || isValidArchiveRunStatus(d.lastAutoRunStatus)) &&
+        isValidIsoTimestamp(d.updatedAt) &&
+        d.updatedByUid is string && d.updatedByUid == request.auth.uid;
+    }
+
+    // 3. Per-Organization Auto-Archive Policy (`archiveConfigs/{orgId}`)
+    match /archiveConfigs/{orgId} {
+      allow get: if isAuthId(orgId) && (
+        isSuperAdmin() ||
+        isOrgManager(orgId)
+      );
+      allow list: if isSignedIn() && isSuperAdmin();
+      allow create: if isAuthId(orgId) &&
+        orgId != 'platform' &&
+        isVerifiedEmailUser() &&
+        isValidArchiveConfig(incoming(), orgId) &&
+        exists(/databases/$(database)/documents/organizations/$(orgId)) &&
+        (isSuperAdmin() || (isArchiveOrgOwner(orgId) && isOrgSubActiveFast(orgId)));
+      allow update: if isAuthId(orgId) &&
+        isVerifiedEmailUser() &&
+        isValidArchiveConfig(incoming(), orgId) &&
+        incoming().orgId == existing().orgId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'autoArchiveOnPeriodClose', 'autoPeriodicEnabled',
+          'retentionDays', 'periodicIntervalHours', 'purgeVerifiedDetails',
+          'lastAutoRunAt', 'lastAutoRunStatus', 'updatedAt', 'updatedByUid'
+        ]) &&
+        (isSuperAdmin() || (isArchiveOrgOwner(orgId) && isOrgSubActiveFast(orgId)));
+      allow delete: if false;
+    }

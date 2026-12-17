@@ -1,0 +1,4119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Identity & Validation Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Sole authorized Super Admin verified via Firebase Auth token email + email_verified
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.trim().lower() == 'amoal2030@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedEmailUser() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email.trim().size() >= 3;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.trim().lower();
+    }
+
+    function isValidId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_\\-]{1,128}$');
+    }
+
+    function isAuthId(id) {
+      return isSignedIn() && isValidId(id);
+    }
+
+    function sameOptKey(n, p, k) {
+      return (!(k in p) && !(k in n)) || (k in p && k in n && n[k] == p[k]);
+    }
+
+    function isValidEmailDocId(val) {
+      return val is string &&
+        val.size() >= 3 &&
+        val.size() <= 254 &&
+        val == val.trim().lower() &&
+        val.matches('^[^\\s@/]+@[^\\s@/]+\\.[^\\s@/]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Shared Compact Document Path & Validation Primitives (AST-optimized; 100% semantically identical)
+    function dGet(col, id) {
+      return get(/databases/$(database)/documents/$(col)/$(id)).data;
+    }
+
+    function dAfter(col, id) {
+      return getAfter(/databases/$(database)/documents/$(col)/$(id)).data;
+    }
+
+    function dExists(col, id) {
+      return exists(/databases/$(database)/documents/$(col)/$(id));
+    }
+
+    function dExistsAfter(col, id) {
+      return existsAfter(/databases/$(database)/documents/$(col)/$(id));
+    }
+
+    function reqStr(v, mn, mx) {
+      return v is string && v.size() >= mn && v.size() <= mx;
+    }
+
+    function reqStr1(a, ma, b, mb, c, mc) {
+      return a is string && a.size() >= 1 && a.size() <= ma &&
+        b is string && b.size() >= 1 && b.size() <= mb &&
+        c is string && c.size() >= 1 && c.size() <= mc;
+    }
+
+    function isValidId3(a, b, c) {
+      return isValidId(a) && isValidId(b) && isValidId(c);
+    }
+
+    function reqTrimStr(v, mn, mx) {
+      return v is string && v.trim().size() >= mn && v.size() <= mx;
+    }
+
+    function optStr(d, k, mx) {
+      return !(k in d) || (d[k] is string && d[k].size() <= mx);
+    }
+
+    function optStr3(d, a, ma, b, mb, c, mc) {
+      return (!(a in d) || (d[a] is string && d[a].size() <= ma)) &&
+        (!(b in d) || (d[b] is string && d[b].size() <= mb)) &&
+        (!(c in d) || (d[c] is string && d[c].size() <= mc));
+    }
+
+    function optNullStr(d, k, mx) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= mx);
+    }
+
+    function optNullStr3(d, a, ma, b, mb, c, mc) {
+      return (!(a in d) || d[a] == null || (d[a] is string && d[a].size() <= ma)) &&
+        (!(b in d) || d[b] == null || (d[b] is string && d[b].size() <= mb)) &&
+        (!(c in d) || d[c] == null || (d[c] is string && d[c].size() <= mc));
+    }
+
+    function optNullTrimStr(d, k, mn, mx) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].trim().size() >= mn && d[k].size() <= mx);
+    }
+
+    function optNullTs(d, k) {
+      return !(k in d) || d[k] == null || d[k] is timestamp;
+    }
+
+    function optNullTs3(d, a, b, c) {
+      return (!(a in d) || d[a] == null || d[a] is timestamp) &&
+        (!(b in d) || d[b] == null || d[b] is timestamp) &&
+        (!(c in d) || d[c] == null || d[c] is timestamp);
+    }
+
+    function optNum(d, k, mn, mx) {
+      return !(k in d) || (d[k] is number && d[k] >= mn && d[k] <= mx);
+    }
+
+    function optInt(d, k, mn, mx) {
+      return !(k in d) || (d[k] is int && d[k] >= mn && d[k] <= mx);
+    }
+
+    function optBool(d, k) {
+      return !(k in d) || d[k] is bool;
+    }
+
+    function isTsOrIso(v) {
+      return v is timestamp || isValidIsoTimestamp(v);
+    }
+
+    function isStaffRole(r) {
+      return r in ['supervisor', 'branch_manager', 'employee'];
+    }
+
+    function isOrgRole(r) {
+      return r in ['manager', 'supervisor', 'branch_manager', 'employee'];
+    }
+
+    function isSubPlan(v) {
+      return v in ['trial_7d', '1m', '3m', '6m', '1y'];
+    }
+
+    function isAuthEmailStr(v) {
+      return v is string && v.trim().lower() == authEmailLower();
+    }
+
+    function isH2(v) {
+      return math.abs(v * 100 - math.round(v * 100)) < 0.001;
+    }
+
+    function hasValidUserDoc() {
+      return isSignedIn() && dExists('users', request.auth.uid);
+    }
+
+    function getUserData() {
+      return dGet('users', request.auth.uid);
+    }
+
+    // Active organization member (any of the 4 supported org roles)
+    function isOrgMember(targetOrgId) {
+      let u = getUserData();
+      return hasValidUserDoc() &&
+        u.isActive == true &&
+        u.orgId == targetOrgId;
+    }
+
+    // Active top-level manager of the organization
+    function isOrgManager(targetOrgId) {
+      let u = getUserData();
+      return hasValidUserDoc() &&
+        u.isActive == true &&
+        u.orgId == targetOrgId &&
+        u.role == 'manager';
+    }
+
+    // Explicit opt-in permission reader (fails closed when omitted or non-boolean)
+    function userHasPermission(u, permKey) {
+      let p = u.get('permissions', {});
+      return p is map && p.get(permKey, false) == true;
+    }
+
+    // Default-enabled permission reader for branch_manager (safely handles omitted/null permissions map, still fails closed on explicit false or invalid types)
+    function branchManagerHasDefaultPermission(u, permKey) {
+      let p = u.get('permissions', {});
+      return p == null || (p is map && (!(permKey in p) || p[permKey] == null || p[permKey] == true));
+    }
+
+    // Verifies single-branch assignment while preserving legacy scalar `branchId`, single-item `branchIds`, or empty/null `branchIds`
+    function userHasSingleAssignedBranch(u, targetBranchId) {
+      let raw = u.get('branchId', '');
+      let sc = raw is string ? raw.trim() : '';
+      let bids = u.get('branchIds', null);
+      return targetBranchId is string && targetBranchId.size() > 0 && (
+        sc == targetBranchId
+          ? (bids == null || (bids is list && (bids.size() == 0 || (bids.size() == 1 && bids[0] is string && bids[0].trim() == targetBranchId))))
+          : (sc == '' && bids is list && bids.size() == 1 && bids[0] is string && bids[0].trim() == targetBranchId)
+      );
+    }
+
+    // Verifies a branch_manager has exactly one active, non-suspended, non-purged assigned branch belonging to their organization
+    function hasValidSingleAssignedBranchInOrg(u) {
+      let raw = u.get('branchId', '');
+      let sc = raw is string ? raw.trim() : '';
+      let bids = u.get('branchIds', null);
+      return sc != ''
+        ? (
+          isActiveBranchInOrg(sc, u.orgId) &&
+          (bids == null || (bids is list && (bids.size() == 0 || (bids.size() == 1 && bids[0] is string && bids[0].trim() == sc))))
+        )
+        : (
+          bids is list &&
+          bids.size() == 1 &&
+          bids[0] is string &&
+          isActiveBranchInOrg(bids[0].trim(), u.orgId)
+        );
+    }
+
+    function orgCoreKeys() {
+      return [
+        'name', 'taxNumber', 'commercialRegistration', 'activityType', 'currency',
+        'ownerId', 'ownerEmail', 'ownerName', 'isActive'
+      ];
+    }
+
+    function orgSubKeys() {
+      return [
+        'subscriptionPlan', 'subscriptionStatus', 'subscriptionStartAt',
+        'subscriptionEndAt', 'subscriptionUpdatedAt', 'subscriptionUpdatedBy',
+        'subscriptionNote'
+      ];
+    }
+
+    function orgPricingKeys() {
+      return [
+        'branchPricingModel', 'includedBranchesCount', 'extraBranchMonthlyFeeSar',
+        'extraBranchesCount', 'extraBranchesMonthlyTotalSar',
+        'branchPricingUpdatedAt', 'branchPricingUpdatedBy', 'branchPricingNote'
+      ];
+    }
+
+    function orgFeeKeys() {
+      return [
+        'accountSetupFeeSar', 'setupFeeStatus', 'setupFeePaidAt',
+        'reactivationFeeSar', 'reactivationFeeStatus', 'reactivationFeePaidAt',
+        'reactivatedAt', 'reactivatedBy',
+        'deactivationReason', 'noPaidBranchGraceStartedAt', 'deactivationDueAt', 'deactivatedAt'
+      ];
+    }
+
+    function orgExemptKeys() {
+      return [
+        'billingExempt', 'billingExemptScope', 'billingExemptMode', 'billingExemptReason',
+        'billingExemptGrantedAt', 'billingExemptGrantedBy',
+        'billingExemptVerifiedOwnerId', 'billingExemptVerifiedOwnerEmail',
+        'billingExemptRevokedAt', 'billingExemptRevokedBy', 'billingExemptRevokeReason',
+        'billingExemptLastAuditLogId'
+      ];
+    }
+
+    // Subscription enforcement helpers using Firestore server request.time
+    function hasAnySubscriptionField(org) {
+      return org.keys().hasAny(orgSubKeys());
+    }
+
+    function hasValidActiveSubscriptionConfig(org) {
+      return isSubPlan(org.get('subscriptionPlan', '')) &&
+        org.get('subscriptionStatus', '') == 'active' &&
+        org.get('subscriptionStartAt', null) is timestamp &&
+        org.get('subscriptionEndAt', null) is timestamp &&
+        request.time >= org.subscriptionStartAt &&
+        request.time < org.subscriptionEndAt;
+    }
+
+    function isNotPastDeactivationDue(org) {
+      return org.get('deactivationDueAt', null) == null ||
+        (org.deactivationDueAt is timestamp && request.time < org.deactivationDueAt);
+    }
+
+    // Official Permanent Billing Exemption helper (zero extra Firestore reads; fails closed unless BOTH ownerId and normalized ownerEmail match)
+    function isOrgPermanentlyBillingExempt(org) {
+      return org.get('billingExempt', false) == true &&
+        org.get('billingExemptScope', '') == 'full_permanent' &&
+        org.get('ownerId', '') is string && org.ownerId.trim().size() > 0 &&
+        org.get('billingExemptVerifiedOwnerId', '') == org.ownerId &&
+        org.get('ownerEmail', '') is string && org.ownerEmail.trim().size() >= 3 &&
+        org.get('billingExemptVerifiedOwnerEmail', '') == org.ownerEmail.trim().lower();
+    }
+
+    // Preserves legacy organizations that have no subscription fields and are not suspended,
+    // supports official Super-Admin-verified permanent billing exemptions,
+    // and fails closed on manual suspension (isActive == false) or invalid/expired subscriptions.
+    function isOrgSubscriptionAllowed(org) {
+      return org.get('isActive', true) == true && (
+        (org.get('billingExempt', false) == true && isOrgPermanentlyBillingExempt(org)) ||
+        (
+          'subscriptionStatus' in org
+            ? (hasValidActiveSubscriptionConfig(org) && isNotPastDeactivationDue(org))
+            : !hasAnySubscriptionField(org)
+        )
+      );
+    }
+
+    function isOrgSubscriptionAllowedById(targetOrgId) {
+      return isOrgSubscriptionAllowed(dGet('organizations', targetOrgId));
+    }
+
+    function hasActiveOrgSubscription(targetOrgId) {
+      return isValidId(targetOrgId) &&
+        dExists('organizations', targetOrgId) &&
+        isOrgSubscriptionAllowedById(targetOrgId);
+    }
+
+    // Direct get() variant for &&-only create paths with no enclosing || fallback
+    function hasActiveOrgSubscriptionDirect(targetOrgId) {
+      return isValidId(targetOrgId) &&
+        isOrgSubscriptionAllowedById(targetOrgId);
+    }
+
+    // Fast-path direct subscription check shared by Purchases & Workers/Payroll (minimizes runtime CEL expressions)
+    function isOrgSubActiveFast(targetOrgId) {
+      let org = dGet('organizations', targetOrgId);
+      return org.get('isActive', true) == true && (
+        (org.get('billingExempt', false) == true && isOrgPermanentlyBillingExempt(org)) ||
+        (
+          'subscriptionStatus' in org ? (
+            org.subscriptionStatus == 'active' &&
+            isSubPlan(org.get('subscriptionPlan', '')) &&
+            request.time >= org.subscriptionStartAt &&
+            request.time < org.subscriptionEndAt &&
+            (!('deactivationDueAt' in org) || org.deactivationDueAt == null || request.time < org.deactivationDueAt)
+          ) : !hasAnySubscriptionField(org)
+        )
+      );
+    }
+
+    // Validation helper for Super Admin organization subscription writes
+    function hasValidSuperAdminSubscriptionPayload(data) {
+      return !hasAnySubscriptionField(data) || (
+        'subscriptionPlan' in data &&
+        isSubPlan(data.subscriptionPlan) &&
+        'subscriptionStatus' in data &&
+        data.subscriptionStatus in ['active', 'expired', 'suspended'] &&
+        'subscriptionStartAt' in data &&
+        data.subscriptionStartAt is timestamp &&
+        'subscriptionEndAt' in data &&
+        data.subscriptionEndAt is timestamp &&
+        data.subscriptionStartAt < data.subscriptionEndAt &&
+        (!('subscriptionUpdatedAt' in data) || data.subscriptionUpdatedAt is timestamp) &&
+        optStr(data, 'subscriptionUpdatedBy', 150) &&
+        optStr(data, 'subscriptionNote', 500)
+      );
+    }
+
+    function hasValidBranchPricingCoreFields(data) {
+      return (!('branchPricingModel' in data) || data.branchPricingModel in ['per_branch_50_sar', 'per_extra_branch_50_sar']) &&
+        optInt(data, 'includedBranchesCount', 0, 1000) &&
+        optNum(data, 'extraBranchMonthlyFeeSar', 0, 100000) &&
+        optInt(data, 'extraBranchesCount', 0, 1000) &&
+        optNum(data, 'extraBranchesMonthlyTotalSar', 0, 10000000) &&
+        (!('branchPricingUpdatedAt' in data) || data.branchPricingUpdatedAt is timestamp) &&
+        optStr(data, 'branchPricingUpdatedBy', 150) &&
+        optStr(data, 'branchPricingNote', 500);
+    }
+
+    function hasValidOrgFeeAndDeactivationFields(data) {
+      return optNum(data, 'accountSetupFeeSar', 0, 100000) &&
+        (!('setupFeeStatus' in data) || data.setupFeeStatus in ['paid', 'unpaid', 'waived']) &&
+        optNum(data, 'reactivationFeeSar', 0, 100000) &&
+        (!('reactivationFeeStatus' in data) || data.reactivationFeeStatus in ['paid', 'unpaid', 'waived']) &&
+        optNullTs3(data, 'setupFeePaidAt', 'reactivationFeePaidAt', 'reactivatedAt') &&
+        optNullStr(data, 'reactivatedBy', 150) &&
+        (!('deactivationReason' in data) || data.deactivationReason == null || data.deactivationReason in ['no_paid_branches', 'manual_suspension', 'expired']) &&
+        optNullTs3(data, 'noPaidBranchGraceStartedAt', 'deactivationDueAt', 'deactivatedAt');
+    }
+
+    function hasValidBranchPricingPayload(data) {
+      return hasValidBranchPricingCoreFields(data) && hasValidOrgFeeAndDeactivationFields(data);
+    }
+
+    function hasValidOrgReactivationTransition(nextData, prevData) {
+      return !('deactivationReason' in prevData) ||
+        prevData.deactivationReason != 'no_paid_branches' ||
+        ('isActive' in nextData && nextData.isActive == false) || (
+          (!('isActive' in nextData) || nextData.isActive == true) &&
+          (
+            isOrgPermanentlyBillingExempt(nextData) ||
+            ('reactivationFeeStatus' in nextData && nextData.reactivationFeeStatus in ['paid', 'waived'])
+          ) &&
+          (!('deactivationReason' in nextData) || nextData.deactivationReason == null) &&
+          (!('deactivationDueAt' in nextData) || nextData.deactivationDueAt == null)
+        );
+    }
+
+    // Permanent Billing Exemption governance & bidirectional atomic audit coupling (Super Admin only)
+    function hasBillingExemptionFieldsModified(changed) {
+      return changed.hasAny(orgExemptKeys());
+    }
+
+    function hasHistoricalOrgBillingFieldsModified(changed) {
+      return changed.hasAny([
+        'subscriptionPlan', 'subscriptionStatus', 'subscriptionStartAt',
+        'subscriptionEndAt', 'subscriptionUpdatedAt', 'subscriptionUpdatedBy',
+        'subscriptionNote',
+        'accountSetupFeeSar', 'setupFeeStatus', 'setupFeePaidAt',
+        'reactivationFeeSar', 'reactivationFeeStatus', 'reactivationFeePaidAt'
+      ]);
+    }
+
+    function hasValidBillingExemptionPayloadTypes(data) {
+      return optBool(data, 'billingExempt') &&
+        (!('billingExemptScope' in data) || data.billingExemptScope == null || data.billingExemptScope == 'full_permanent') &&
+        (!('billingExemptMode' in data) || data.billingExemptMode == null || data.billingExemptMode in ['billing_exempt', 'legacy_unrestricted']) &&
+        optNullTrimStr(data, 'billingExemptReason', 5, 500) &&
+        optNullTs(data, 'billingExemptGrantedAt') &&
+        optNullStr3(data, 'billingExemptGrantedBy', 150, 'billingExemptVerifiedOwnerId', 128, 'billingExemptVerifiedOwnerEmail', 254) &&
+        optNullTs(data, 'billingExemptRevokedAt') &&
+        optNullStr(data, 'billingExemptRevokedBy', 150) &&
+        optNullTrimStr(data, 'billingExemptRevokeReason', 5, 500) &&
+        (!('billingExemptLastAuditLogId' in data) || data.billingExemptLastAuditLogId == null || isValidId(data.billingExemptLastAuditLogId));
+    }
+
+    function isVerifiedOrgOwnerDoc(orgId, ownerUid, ownerEmailLower) {
+      let u = dGet('users', ownerUid);
+      return isValidId(ownerUid) &&
+        dExists('users', ownerUid) &&
+        u.orgId == orgId &&
+        u.role == 'manager' &&
+        'email' in u &&
+        u.email is string &&
+        u.email.trim().lower() == ownerEmailLower;
+    }
+
+    function hasAtomicPlatformAuditLog(orgId, targetId, logId, expectedAction) {
+      let logAfter = dAfter('platformAuditLogs', logId);
+      return isValidId(logId) &&
+        !dExists('platformAuditLogs', logId) &&
+        dExistsAfter('platformAuditLogs', logId) &&
+        logAfter.id == logId &&
+        logAfter.orgId == orgId &&
+        logAfter.targetId == targetId &&
+        logAfter.action == expectedAction &&
+        logAfter.actorUid == request.auth.uid;
+    }
+
+    function hasValidOrgCoreProfileFields(next) {
+      return reqStr(next.name, 2, 120) &&
+        optStr(next, 'taxNumber', 40) &&
+        next.activityType in ['retail', 'restaurant', 'supermarket', 'services', 'other'] &&
+        next.currency in ['SAR', 'AED', 'QAR', 'KWD', 'USD'] &&
+        reqTrimStr(next.ownerEmail, 3, 254) &&
+        reqTrimStr(next.ownerName, 1, 100) &&
+        optStr(next, 'ownerId', 128) &&
+        optStr(next, 'commercialRegistration', 50) &&
+        optBool(next, 'isActive');
+    }
+
+    // 1B. Super Admin atomic Permanent Billing Exemption GRANT body
+    function canSuperAdminGrantOrgBillingExemption(orgId, next, prev) {
+      let nextAuditId = next.get('billingExemptLastAuditLogId', '');
+      return prev.get('isActive', true) == true &&
+        next.get('isActive', true) == true &&
+        hasValidBillingExemptionPayloadTypes(next) &&
+        nextAuditId is string &&
+        isValidId(nextAuditId) &&
+        nextAuditId != prev.get('billingExemptLastAuditLogId', '') &&
+        !isOrgPermanentlyBillingExempt(prev) &&
+        isOrgPermanentlyBillingExempt(next) &&
+        'billingExemptReason' in next &&
+        reqTrimStr(next.billingExemptReason, 5, 500) &&
+        'billingExemptGrantedAt' in next &&
+        next.billingExemptGrantedAt is timestamp &&
+        'billingExemptGrantedBy' in next &&
+        isAuthEmailStr(next.billingExemptGrantedBy) &&
+        isVerifiedOrgOwnerDoc(orgId, next.ownerId, next.ownerEmail.trim().lower()) &&
+        hasAtomicPlatformAuditLog(
+          orgId,
+          orgId,
+          nextAuditId,
+          next.get('billingExemptMode', 'billing_exempt') == 'legacy_unrestricted'
+            ? 'ORG_LEGACY_UNRESTRICTED_GRANTED'
+            : 'ORG_BILLING_EXEMPTION_GRANTED'
+        );
+    }
+
+    // 1C. Super Admin atomic Permanent Billing Exemption REVOKE body
+    function canSuperAdminRevokeOrgBillingExemption(orgId, next, prev) {
+      let nextAuditId = next.get('billingExemptLastAuditLogId', '');
+      return prev.get('billingExempt', false) == true &&
+        next.get('billingExempt', false) == false &&
+        hasValidBillingExemptionPayloadTypes(next) &&
+        nextAuditId is string &&
+        isValidId(nextAuditId) &&
+        nextAuditId != prev.get('billingExemptLastAuditLogId', '') &&
+        'billingExemptRevokedAt' in next &&
+        next.billingExemptRevokedAt is timestamp &&
+        'billingExemptRevokedBy' in next &&
+        isAuthEmailStr(next.billingExemptRevokedBy) &&
+        'billingExemptRevokeReason' in next &&
+        reqTrimStr(next.billingExemptRevokeReason, 5, 500) &&
+        hasAtomicPlatformAuditLog(
+          orgId,
+          orgId,
+          nextAuditId,
+          prev.get('billingExemptMode', 'billing_exempt') == 'legacy_unrestricted'
+            ? 'ORG_LEGACY_UNRESTRICTED_REVOKED'
+            : 'ORG_BILLING_EXEMPTION_REVOKED'
+        );
+    }
+
+    // Super Admin organization update dispatcher with ternary guards
+    function canSuperAdminUpdateOrg(orgId, next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      return (next.id == prev.id && next.createdAt == prev.createdAt) ? (
+        changed.hasOnly([
+          'name', 'taxNumber', 'commercialRegistration', 'activityType', 'currency',
+          'ownerId', 'ownerEmail', 'ownerName', 'isActive',
+          'subscriptionPlan', 'subscriptionStatus', 'subscriptionStartAt',
+          'subscriptionEndAt', 'subscriptionUpdatedAt', 'subscriptionUpdatedBy', 'subscriptionNote',
+          'branchPricingModel', 'includedBranchesCount', 'extraBranchMonthlyFeeSar',
+          'extraBranchesCount', 'extraBranchesMonthlyTotalSar',
+          'branchPricingUpdatedAt', 'branchPricingUpdatedBy', 'branchPricingNote',
+          'accountSetupFeeSar', 'setupFeeStatus', 'setupFeePaidAt',
+          'reactivationFeeSar', 'reactivationFeeStatus', 'reactivationFeePaidAt',
+          'reactivatedAt', 'reactivatedBy',
+          'deactivationReason', 'noPaidBranchGraceStartedAt', 'deactivationDueAt', 'deactivatedAt',
+          'billingExempt', 'billingExemptScope', 'billingExemptMode', 'billingExemptReason',
+          'billingExemptGrantedAt', 'billingExemptGrantedBy',
+          'billingExemptVerifiedOwnerId', 'billingExemptVerifiedOwnerEmail',
+          'billingExemptRevokedAt', 'billingExemptRevokedBy', 'billingExemptRevokeReason',
+          'billingExemptLastAuditLogId',
+          'updatedAt'
+        ]) ? (
+          (changed.hasAny(orgCoreKeys()) ? hasValidOrgCoreProfileFields(next) : true) &&
+          (changed.hasAny(orgSubKeys()) ? hasValidSuperAdminSubscriptionPayload(next) : true) &&
+          (changed.hasAny(orgPricingKeys()) ? hasValidBranchPricingCoreFields(next) : true) &&
+          (changed.hasAny(orgFeeKeys()) ? hasValidOrgFeeAndDeactivationFields(next) : true) &&
+          (prev.get('deactivationReason', '') == 'no_paid_branches' ? hasValidOrgReactivationTransition(next, prev) : true) &&
+          (
+            hasBillingExemptionFieldsModified(changed) ? (
+              !hasHistoricalOrgBillingFieldsModified(changed) && (
+                next.get('billingExempt', false) == true
+                  ? canSuperAdminGrantOrgBillingExemption(orgId, next, prev)
+                  : canSuperAdminRevokeOrgBillingExemption(orgId, next, prev)
+              )
+            ) : (
+              next.get('billingExempt', false) == true
+                ? isOrgPermanentlyBillingExempt(next)
+                : true
+            )
+          )
+        ) : false
+      ) : false;
+    }
+
+    function hasValidOrgExemptionTransitionForAudit(logId, orgId, action) {
+      let orgBefore = dGet('organizations', orgId);
+      let orgAfter = dAfter('organizations', orgId);
+      return dExists('organizations', orgId) &&
+        orgBefore.get('billingExemptLastAuditLogId', '') != logId &&
+        orgAfter.get('billingExemptLastAuditLogId', '') == logId && (
+          action in ['ORG_BILLING_EXEMPTION_GRANTED', 'ORG_LEGACY_UNRESTRICTED_GRANTED'] ? (
+            !isOrgPermanentlyBillingExempt(orgBefore) &&
+            isOrgPermanentlyBillingExempt(orgAfter) && (
+              action == 'ORG_BILLING_EXEMPTION_GRANTED'
+                ? orgAfter.get('billingExemptMode', 'billing_exempt') == 'billing_exempt'
+                : orgAfter.get('billingExemptMode', '') == 'legacy_unrestricted'
+            )
+          ) : action in ['ORG_BILLING_EXEMPTION_REVOKED', 'ORG_LEGACY_UNRESTRICTED_REVOKED'] ? (
+            orgBefore.get('billingExempt', false) == true &&
+            orgAfter.get('billingExempt', false) == false && (
+              action == 'ORG_BILLING_EXEMPTION_REVOKED'
+                ? orgBefore.get('billingExemptMode', 'billing_exempt') == 'billing_exempt'
+                : orgBefore.get('billingExemptMode', '') == 'legacy_unrestricted'
+            )
+          ) : false
+        );
+    }
+
+    function isClaimingValidManagerInvite(orgId) {
+      let email = authEmailLower();
+      let invBefore = dGet('managerInvites', email);
+      let invAfter = dAfter('managerInvites', email);
+      return isVerifiedEmailUser() &&
+        dExists('managerInvites', email) &&
+        invBefore.status == 'pending' &&
+        invBefore.role == 'manager' &&
+        invBefore.emailNormalized == email &&
+        invBefore.orgId == orgId &&
+        invAfter.status == 'accepted' &&
+        invAfter.acceptedByUid == request.auth.uid;
+    }
+
+    // Verifies a branch document exists and belongs to the target organization
+    function isBranchInOrg(branchId, targetOrgId) {
+      return isValidId(branchId) &&
+        dExists('branches', branchId) &&
+        dGet('branches', branchId).orgId == targetOrgId;
+    }
+
+    // Direct get() variant for &&-only create paths with no enclosing || fallback
+    function isBranchInOrgDirect(branchId, targetOrgId) {
+      return isValidId(branchId) &&
+        dGet('branches', branchId).orgId == targetOrgId;
+    }
+
+    function branchDocIsActiveInOrg(branchId, targetOrgId) {
+      let b = dGet('branches', branchId);
+      return b.orgId == targetOrgId &&
+        b.get('isActive', true) == true &&
+        b.get('lifecycleStatus', 'active') == 'active';
+    }
+
+    // Verifies a branch document exists, belongs to targetOrgId, is active, and is not suspended/purged
+    function isActiveBranchInOrg(branchId, targetOrgId) {
+      return isValidId(branchId) &&
+        dExists('branches', branchId) &&
+        branchDocIsActiveInOrg(branchId, targetOrgId);
+    }
+
+    function supplierDocIsActiveInOrg(supplierId, targetOrgId) {
+      let s = dGet('suppliers', supplierId);
+      return s.orgId == targetOrgId && s.isActive == true;
+    }
+
+    function supplierAfterMatchesActorInOrg(supplierId, targetOrgId) {
+      let s = dAfter('suppliers', supplierId);
+      return s.orgId == targetOrgId && s.createdBy == request.auth.uid;
+    }
+
+    // Verifies `supplierId` did NOT exist before this atomic batch and IS newly created
+    // in this batch by the authenticated caller (`request.auth.uid`) within `targetOrgId`.
+    function isSupplierCreatedInBatchByActor(supplierId, targetOrgId) {
+      return isValidId(supplierId) &&
+        !dExists('suppliers', supplierId) &&
+        dExistsAfter('suppliers', supplierId) &&
+        supplierAfterMatchesActorInOrg(supplierId, targetOrgId);
+    }
+
+    // Canonical 1-to-1 deterministic document IDs bound to `supplierId`
+    function expectedSupplierCreatedAuditLogId(supplierId) {
+      return 'log_sup_created_' + supplierId;
+    }
+
+    function expectedSupplierAddedNotificationId(supplierId) {
+      return supplierId.size() > 4 && supplierId[0:4] == 'sup_'
+        ? ('ntf_' + supplierId[4:supplierId.size()] + '_sup_add')
+        : ('ntf_' + supplierId + '_sup_add');
+    }
+
+    function isValidCurrencyAmount(val) {
+      let scaled = val * 100;
+      return val is number &&
+        val >= -1000000000000 &&
+        val <= 1000000000000 &&
+        math.abs(scaled - math.round(scaled)) < 0.001;
+    }
+
+    function hasValidHalalaShiftAccounting(data) {
+      let cash = data.cashSales;
+      let card = data.cardSales;
+      let exp = data.expenses;
+      let tot = data.totalSales;
+      let rem = data.remainingInBox;
+      let net = data.netPeriod;
+      let cashH = math.round(cash * 100);
+      let cardH = math.round(card * 100);
+      let expH = math.round(exp * 100);
+      return isValidCurrencyAmount(cash) && cash >= 0 &&
+        isValidCurrencyAmount(card) && card >= 0 &&
+        isValidCurrencyAmount(exp) && exp >= 0 &&
+        isValidCurrencyAmount(tot) && tot >= 0 &&
+        isValidCurrencyAmount(rem) &&
+        isValidCurrencyAmount(net) &&
+        math.round(tot * 100) == cashH + cardH &&
+        math.round(rem * 100) == cashH - expH &&
+        math.round(net * 100) == (cashH + cardH) - expH;
+    }
+
+    function isValidYearMonth(ym) {
+      return ym is string && ym.matches('^\\d{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidCalendarDate(d) {
+      return d is string && d.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+    }
+
+    function isValidDriveId(val) {
+      return val is string &&
+        val.size() >= 1 &&
+        val.size() <= 256 &&
+        val.matches('^[a-zA-Z0-9._\\-]+$') &&
+        !val.matches('.*\\.\\..*');
+    }
+
+    function isValidIsoTimestamp(ts) {
+      return ts is string &&
+        ts.size() <= 40 &&
+        ts.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$');
+    }
+
+    function closingMatchesYearMonth(c, ym) {
+      return c.date is string &&
+        c.date.size() == 10 &&
+        c.date.matches('^' + ym + '-(0[1-9]|[12]\\d|3[01])$');
+    }
+
+    function archiveProofKeys() {
+      return [
+        'driveExcelFileId', 'driveExcelFileName', 'driveMonthFolderId',
+        'drivePayloadHash', 'driveRevision', 'archivedAt', 'archivedBy'
+      ];
+    }
+
+    function archiveDriveKeys() {
+      return archiveProofKeys().concat(['driveExcelWebViewLink', 'previousDriveExcelFileId', 'sourceCorrectionAt']);
+    }
+
+    function hasNoDriveProofFields(data) {
+      return !data.keys().hasAny(archiveDriveKeys());
+    }
+
+    function isValidNonApprovedCreatorClosingData(c, targetOrgId, targetBranchId, ym) {
+      return c.orgId == targetOrgId &&
+        c.branchId == targetBranchId &&
+        c.employeeId == request.auth.uid &&
+        c.status in ['draft', 'pending_review', 'rejected'] &&
+        closingMatchesYearMonth(c, ym);
+    }
+
+    function isExistingClosingNonApprovedForCreator(closingId, targetOrgId, targetBranchId, ym) {
+      return isValidNonApprovedCreatorClosingData(dGet('closings', closingId), targetOrgId, targetBranchId, ym);
+    }
+
+    function isAfterClosingNonApprovedForCreator(closingId, targetOrgId, targetBranchId, ym) {
+      return isValidNonApprovedCreatorClosingData(dAfter('closings', closingId), targetOrgId, targetBranchId, ym);
+    }
+
+    function isValidArchiveError(val) {
+      return reqTrimStr(val, 5, 1000);
+    }
+
+    function hasValidArchivedDriveProof(data, cAfter) {
+      return data.keys().hasAll(archiveProofKeys()) &&
+        isValidDriveId(data.driveExcelFileId) &&
+        reqTrimStr(data.driveExcelFileName, 5, 256) &&
+        data.driveExcelFileName.matches('^[^/\\\\]+\\.[xX][lL][sS][xX]$') &&
+        isValidDriveId(data.driveMonthFolderId) &&
+        data.drivePayloadHash is string &&
+        data.drivePayloadHash.size() == 64 &&
+        data.drivePayloadHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.driveRevision is int &&
+        data.driveRevision >= 1 &&
+        data.driveRevision <= 100000 &&
+        isValidIsoTimestamp(data.archivedAt) &&
+        isValidId(data.archivedBy) &&
+        data.archivedBy == request.auth.uid &&
+        (!('driveExcelWebViewLink' in data) || (reqStr(data.driveExcelWebViewLink, 12, 512) && data.driveExcelWebViewLink.matches('^https://[a-zA-Z0-9.\\-]+/.*$'))) &&
+        (!('previousDriveExcelFileId' in data) || isValidDriveId(data.previousDriveExcelFileId)) &&
+        (
+          (!('correctedAt' in cAfter) && !('sourceCorrectionAt' in data)) ||
+          ('correctedAt' in cAfter && 'sourceCorrectionAt' in data && isValidIsoTimestamp(data.sourceCorrectionAt) && data.sourceCorrectionAt == cAfter.correctedAt)
+        ) &&
+        !('archiveError' in data);
+    }
+
+    function preservesPreviousArchiveProof(nextData, prevData) {
+      return prevData.keys().hasAll(archiveProofKeys()) &&
+        nextData.driveExcelFileId == prevData.driveExcelFileId &&
+        nextData.driveExcelFileName == prevData.driveExcelFileName &&
+        nextData.driveMonthFolderId == prevData.driveMonthFolderId &&
+        nextData.drivePayloadHash == prevData.drivePayloadHash &&
+        nextData.driveRevision == prevData.driveRevision &&
+        nextData.archivedAt == prevData.archivedAt &&
+        nextData.archivedBy == prevData.archivedBy &&
+        sameOptKey(nextData, prevData, 'driveExcelWebViewLink') &&
+        sameOptKey(nextData, prevData, 'previousDriveExcelFileId');
+    }
+
+    function preservesCurrentCorrectionRef(nextData, prevData, cAfter) {
+      return 'sourceCorrectionAt' in prevData &&
+        'sourceCorrectionAt' in nextData &&
+        isValidIsoTimestamp(nextData.sourceCorrectionAt) &&
+        nextData.sourceCorrectionAt == prevData.sourceCorrectionAt &&
+        'correctedAt' in cAfter &&
+        nextData.sourceCorrectionAt == cAfter.correctedAt;
+    }
+
+    function matchesFreshAdminCorrection(closingId, nextData, prevData, cAfter) {
+      let cBefore = dGet('closings', closingId);
+      return cBefore.status == 'approved' &&
+        cAfter.status == 'approved' &&
+        'correctedBy' in cAfter &&
+        cAfter.correctedBy == request.auth.uid &&
+        'correctedAt' in cAfter &&
+        isValidIsoTimestamp(cAfter.correctedAt) &&
+        cAfter.correctedAt != cBefore.get('correctedAt', '') &&
+        cAfter.correctedAt != prevData.get('sourceCorrectionAt', '') &&
+        'sourceCorrectionAt' in nextData &&
+        nextData.sourceCorrectionAt == cAfter.correctedAt;
+    }
+
+    function isFreshAdminCorrectionForStale(closingId, nextData, prevData, cAfter) {
+      return dExists('closings', closingId) &&
+        matchesFreshAdminCorrection(closingId, nextData, prevData, cAfter);
+    }
+
+    function hasRequiredReArchiveProgression(nextData, prevData, cAfter) {
+      return 'driveRevision' in prevData && prevData.driveRevision is int &&
+        'drivePayloadHash' in prevData &&
+        'driveExcelFileId' in prevData &&
+        nextData.driveRevision >= prevData.driveRevision + 1 &&
+        nextData.drivePayloadHash != prevData.drivePayloadHash &&
+        nextData.driveExcelFileId != prevData.driveExcelFileId &&
+        'previousDriveExcelFileId' in nextData &&
+        nextData.previousDriveExcelFileId == prevData.driveExcelFileId &&
+        preservesCurrentCorrectionRef(nextData, prevData, cAfter);
+    }
+
+    function hasStatusRequiredFieldsOnCreate(data, cAfter) {
+      return (
+          data.archiveStatus == 'pending_drive_sync' &&
+          cAfter.status in ['draft', 'pending_review', 'rejected', 'approved'] &&
+          hasNoDriveProofFields(data) &&
+          !('archiveError' in data)
+        ) ||
+        (
+          data.archiveStatus == 'failed' &&
+          cAfter.status == 'approved' &&
+          hasNoDriveProofFields(data) &&
+          'archiveError' in data &&
+          isValidArchiveError(data.archiveError)
+        ) ||
+        (
+          data.archiveStatus == 'archived' &&
+          cAfter.status == 'approved' &&
+          !('previousDriveExcelFileId' in data) &&
+          hasValidArchivedDriveProof(data, cAfter)
+        );
+    }
+
+    function isValidManagerTransition(closingId, nextData, prevData, cAfter) {
+      let prevSt = prevData.archiveStatus;
+      let nextSt = nextData.archiveStatus;
+      let isFirst = prevSt in ['pending_drive_sync', 'failed'] && hasNoDriveProofFields(prevData);
+      let isRe = prevSt == 'stale' || (prevSt == 'failed' && 'driveExcelFileId' in prevData);
+      return nextSt == 'pending_drive_sync' ? (
+        isFirst &&
+        hasNoDriveProofFields(nextData) &&
+        !('archiveError' in nextData) && (
+          (prevSt == 'pending_drive_sync' && cAfter.status in ['draft', 'pending_review', 'rejected', 'approved']) ||
+          (prevSt == 'failed' && cAfter.status == 'approved')
+        )
+      ) : nextSt == 'failed' ? (
+        cAfter.status == 'approved' &&
+        'archiveError' in nextData &&
+        isValidArchiveError(nextData.archiveError) && (
+          (isFirst && hasNoDriveProofFields(nextData)) ||
+          (isRe && preservesPreviousArchiveProof(nextData, prevData) && preservesCurrentCorrectionRef(nextData, prevData, cAfter))
+        )
+      ) : nextSt == 'archived' ? (
+        cAfter.status == 'approved' &&
+        hasValidArchivedDriveProof(nextData, cAfter) && (
+          (isFirst && !('previousDriveExcelFileId' in nextData)) ||
+          (isRe && hasRequiredReArchiveProgression(nextData, prevData, cAfter))
+        )
+      ) : nextSt == 'stale' ? (
+        (prevSt == 'archived' || isRe) &&
+        !('archiveError' in nextData) &&
+        preservesPreviousArchiveProof(nextData, prevData) &&
+        isFreshAdminCorrectionForStale(closingId, nextData, prevData, cAfter)
+      ) : false;
+    }
+
+    function managerArchiveCreateMatchesClosing(closingId, data) {
+      let cAfter = dAfter('closings', closingId);
+      return cAfter.orgId == data.orgId &&
+        cAfter.branchId == data.branchId &&
+        closingMatchesYearMonth(cAfter, data.yearMonth) &&
+        hasStatusRequiredFieldsOnCreate(data, cAfter);
+    }
+
+    function managerArchiveUpdateMatchesClosing(closingId, nextData, prevData) {
+      let cAfter = dAfter('closings', closingId);
+      return cAfter.orgId == prevData.orgId &&
+        cAfter.branchId == prevData.branchId &&
+        closingMatchesYearMonth(cAfter, prevData.yearMonth) &&
+        isValidManagerTransition(closingId, nextData, prevData, cAfter);
+    }
+
+    function canReadClosingArchive(data, checkDataOrgSub) {
+      let u = getUserData();
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        hasActiveOrgSubscription(checkDataOrgSub ? data.orgId : u.orgId) && (
+          u.role == 'manager' ||
+          (u.role == 'supervisor' && (userHasPermission(u, 'canViewAllClosings') || userHasPermission(u, 'canApproveClosings'))) ||
+          (u.role in ['branch_manager', 'employee'] && userHasSingleAssignedBranch(u, data.branchId))
+        );
+    }
+
+    function isClosingArchiveCreatorStaff(u, branchId) {
+      return (u.role in ['branch_manager', 'employee'] && userHasSingleAssignedBranch(u, branchId)) ||
+        (u.role == 'supervisor' && (userHasPermission(u, 'canCreateClosing') || userHasPermission(u, 'canApproveClosings')));
+    }
+
+    function canCreateClosingArchive(closingId, data) {
+      let u = getUserData();
+      return u.isActive == true &&
+        u.orgId == data.orgId && (
+          u.role == 'manager' ? (
+            data.keys().hasOnly(archiveDriveKeys().concat(['closingId', 'orgId', 'branchId', 'yearMonth', 'archiveStatus', 'archiveError', 'updatedAt'])) &&
+            data.archiveStatus in ['pending_drive_sync', 'archived', 'failed'] &&
+            hasActiveOrgSubscriptionDirect(data.orgId) &&
+            managerArchiveCreateMatchesClosing(closingId, data)
+          ) : isClosingArchiveCreatorStaff(u, data.branchId) ? (
+            data.keys().hasOnly(['closingId', 'orgId', 'branchId', 'yearMonth', 'archiveStatus', 'updatedAt']) &&
+            data.archiveStatus == 'pending_drive_sync' &&
+            hasActiveOrgSubscriptionDirect(data.orgId) &&
+            (!dExists('closings', closingId) || isExistingClosingNonApprovedForCreator(closingId, data.orgId, data.branchId, data.yearMonth)) &&
+            isAfterClosingNonApprovedForCreator(closingId, data.orgId, data.branchId, data.yearMonth)
+          ) : false
+        );
+    }
+
+    function canUpdateClosingArchive(closingId, nextData, prevData) {
+      let u = getUserData();
+      let ch = nextData.diff(prevData).affectedKeys();
+      return u.isActive == true &&
+        u.orgId == prevData.orgId && (
+          u.role == 'manager' ? (
+            ch.hasOnly(archiveDriveKeys().concat(['archiveStatus', 'archiveError', 'updatedAt'])) &&
+            nextData.archiveStatus in ['pending_drive_sync', 'archived', 'failed', 'stale'] &&
+            hasActiveOrgSubscriptionDirect(prevData.orgId) &&
+            managerArchiveUpdateMatchesClosing(closingId, nextData, prevData)
+          ) : isClosingArchiveCreatorStaff(u, prevData.branchId) ? (
+            prevData.branchId is string && prevData.branchId.size() > 0 &&
+            ch.hasOnly(['archiveStatus', 'updatedAt']) &&
+            prevData.archiveStatus == 'pending_drive_sync' &&
+            nextData.archiveStatus == 'pending_drive_sync' &&
+            hasActiveOrgSubscriptionDirect(prevData.orgId) &&
+            isExistingClosingNonApprovedForCreator(closingId, prevData.orgId, prevData.branchId, prevData.yearMonth) &&
+            isAfterClosingNonApprovedForCreator(closingId, prevData.orgId, prevData.branchId, prevData.yearMonth)
+          ) : false
+        );
+    }
+
+    // Dedicated, independent Organization Owner Google Drive metadata update gate
+    function canOrgOwnerUpdateDriveMetadata(orgId, next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      return (
+        'ownerId' in prev &&
+        prev.ownerId is string &&
+        prev.ownerId.size() > 0 &&
+        prev.ownerId == request.auth.uid &&
+        next.ownerId == prev.ownerId &&
+        next.id == prev.id &&
+        changed.hasOnly([
+          'driveConnected', 'driveFolderId', 'driveFolderName', 'driveFolderLink',
+          'driveAccountEmail', 'driveAccountName', 'driveGoogleSub', 'driveLinkedAt',
+          'driveMonthFolderIds', 'driveWriteVerified', 'driveWriteVerifiedAt',
+          'driveLastHealthStatus', 'driveHealthError', 'updatedAt'
+        ])
+      ) ? (
+        isOrgSubscriptionAllowed(prev) &&
+        next.driveConnected is bool &&
+        optStr3(next, 'driveFolderId', 256, 'driveFolderName', 256, 'driveFolderLink', 1024) &&
+        optStr3(next, 'driveAccountEmail', 254, 'driveAccountName', 200, 'driveGoogleSub', 128) &&
+        optStr3(next, 'driveLinkedAt', 64, 'driveWriteVerifiedAt', 64, 'driveHealthError', 600) &&
+        (!('driveMonthFolderIds' in next) || next.driveMonthFolderIds is map) &&
+        optBool(next, 'driveWriteVerified') &&
+        (!('driveLastHealthStatus' in next) || next.driveLastHealthStatus in ['untested', 'verified', 'failed', 'disconnected']) &&
+        (!('updatedAt' in next) || (next.updatedAt is string && next.updatedAt.size() <= 64) || next.updatedAt is timestamp) &&
+        hasValidUserDoc() &&
+        isOrgManager(orgId)
+      ) : false;
+    }
+
+    function canSuperAdminCreateOrg(orgId, d) {
+      return d.keys().hasAll([
+          'id', 'name', 'activityType', 'currency', 'ownerEmail', 'ownerName',
+          'driveConnected', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly(
+          ['id', 'driveConnected', 'driveWriteVerified', 'driveLastHealthStatus', 'createdAt', 'updatedAt']
+            .concat(orgCoreKeys()).concat(orgSubKeys()).concat(orgPricingKeys()).concat(orgFeeKeys())
+        ) &&
+        d.id == orgId &&
+        hasValidOrgCoreProfileFields(d) &&
+        d.driveConnected == false &&
+        hasValidSuperAdminSubscriptionPayload(d) &&
+        hasValidBranchPricingPayload(d);
+    }
+
+    function canClaimOrgOwnerOnInvite(orgId, d, p) {
+      let uAfter = dAfter('users', request.auth.uid);
+      return !isSuperAdmin() &&
+        !hasValidUserDoc() &&
+        isVerifiedEmailUser() &&
+        hasActiveOrgSubscription(orgId) &&
+        'ownerEmail' in p &&
+        isAuthEmailStr(p.ownerEmail) &&
+        (!('ownerId' in p) || p.ownerId == '' || p.ownerId == request.auth.uid) &&
+        d.diff(p).affectedKeys().hasOnly(['ownerId', 'ownerName', 'updatedAt']) &&
+        d.ownerId == request.auth.uid &&
+        (!('ownerName' in d) || reqTrimStr(d.ownerName, 1, 100)) &&
+        isClaimingValidManagerInvite(orgId) &&
+        dExistsAfter('users', request.auth.uid) &&
+        uAfter.orgId == orgId &&
+        uAfter.role == 'manager';
+    }
+
+    function canUpdateOrg(orgId, next, prev) {
+      let isSa = isSuperAdmin();
+      return (isSa ? canSuperAdminUpdateOrg(orgId, next, prev) : false) ||
+        (
+          'ownerId' in prev &&
+          prev.ownerId is string &&
+          prev.ownerId == request.auth.uid
+            ? canOrgOwnerUpdateDriveMetadata(orgId, next, prev)
+            : false
+        ) ||
+        (!isSa && !hasValidUserDoc() ? canClaimOrgOwnerOnInvite(orgId, next, prev) : false);
+    }
+
+    // Organizations Collection
+    match /organizations/{orgId} {
+      allow get: if isSignedIn() && isValidId(orgId) && (
+        isSuperAdmin() ||
+        isOrgMember(orgId) ||
+        (
+          resource != null && (
+            resource.data.ownerId == request.auth.uid ||
+            (isVerifiedEmailUser() && 'ownerEmail' in resource.data && isAuthEmailStr(resource.data.ownerEmail))
+          )
+        )
+      );
+
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        resource.data.ownerId == request.auth.uid
+      );
+
+      allow create: if isSuperAdmin() && isValidId(orgId) &&
+        canSuperAdminCreateOrg(orgId, incoming());
+
+      allow update: if isSignedIn() && isValidId(orgId) &&
+        canUpdateOrg(orgId, request.resource.data, resource.data);
+
+      allow delete: if false;
+    }
+
+    function canCreateManagerInvite(inviteEmail, d) {
+      let req = ['id', 'email', 'emailNormalized', 'orgId', 'role', 'status', 'createdAt', 'createdBy', 'updatedAt'];
+      return d.keys().hasAll(req) &&
+        d.keys().hasOnly(req.concat(['orgName', 'managerName'])) &&
+        d.id == inviteEmail &&
+        d.emailNormalized == inviteEmail &&
+        d.email is string &&
+        d.email.trim().lower() == inviteEmail &&
+        isValidId(d.orgId) &&
+        dExistsAfter('organizations', d.orgId) &&
+        d.role == 'manager' &&
+        d.status == 'pending' &&
+        optStr(d, 'orgName', 120) &&
+        optStr(d, 'managerName', 100) &&
+        reqStr(d.createdBy, 1, 150) &&
+        isTsOrIso(d.createdAt) &&
+        isTsOrIso(d.updatedAt);
+    }
+
+    function canUpdateManagerInvite(inviteEmail, d, p) {
+      let ch = d.diff(p).affectedKeys();
+      let uAfter = dAfter('users', request.auth.uid);
+      return (
+        isSuperAdmin() &&
+        d.id == p.id &&
+        d.emailNormalized == p.emailNormalized &&
+        d.email is string &&
+        d.email.trim().lower() == inviteEmail &&
+        d.role == 'manager' &&
+        d.status in ['pending', 'cancelled'] &&
+        d.createdAt == p.createdAt &&
+        d.createdBy == p.createdBy &&
+        ch.hasOnly(['orgId', 'orgName', 'managerName', 'status', 'updatedAt', 'cancelledAt', 'email']) &&
+        isValidId(d.orgId) &&
+        dExistsAfter('organizations', d.orgId) &&
+        optStr(d, 'orgName', 120) &&
+        optStr(d, 'managerName', 100) &&
+        isTsOrIso(d.updatedAt) &&
+        (!('cancelledAt' in d) || isTsOrIso(d.cancelledAt))
+      ) || (
+        isVerifiedEmailUser() &&
+        inviteEmail == authEmailLower() &&
+        p.emailNormalized == authEmailLower() &&
+        p.role == 'manager' &&
+        p.status == 'pending' &&
+        d.status == 'accepted' &&
+        d.acceptedByUid == request.auth.uid &&
+        d.acceptedAt == request.time &&
+        d.updatedAt == request.time &&
+        ch.hasOnly(['status', 'acceptedByUid', 'acceptedAt', 'updatedAt']) &&
+        hasActiveOrgSubscription(p.orgId) &&
+        !dExists('users', request.auth.uid) &&
+        dExistsAfter('users', request.auth.uid) &&
+        uAfter.uid == request.auth.uid &&
+        uAfter.orgId == p.orgId &&
+        uAfter.role == 'manager' &&
+        uAfter.isActive == true &&
+        dExists('organizations', p.orgId) &&
+        dAfter('organizations', p.orgId).ownerId == request.auth.uid
+      );
+    }
+
+    // Manager Invites Collection (keyed by normalized lowercase Google email)
+    match /managerInvites/{inviteEmail} {
+      allow get: if isSignedIn() && isValidEmailDocId(inviteEmail) && (
+        isSuperAdmin() ||
+        (
+          isVerifiedEmailUser() &&
+          inviteEmail == authEmailLower() &&
+          (resource == null || resource.data.emailNormalized == authEmailLower())
+        )
+      );
+
+      allow list: if isSuperAdmin();
+
+      allow create: if isSuperAdmin() && isValidEmailDocId(inviteEmail) &&
+        canCreateManagerInvite(inviteEmail, incoming());
+
+      allow update: if isSignedIn() && isValidEmailDocId(inviteEmail) &&
+        canUpdateManagerInvite(inviteEmail, incoming(), existing());
+
+      allow delete: if false;
+    }
+
+    function allPermKeys() {
+      return [
+        'canCreateClosing', 'canViewAllClosings', 'canApproveClosings',
+        'canManageBranches', 'canManageEmployees', 'canExportReports',
+        'canManagePurchases', 'canManageSuppliers', 'canCreateSuppliers',
+        'canViewSuppliers', 'canViewFinancialReports'
+      ];
+    }
+
+    function isValidManagerPermissionsMap(perms) {
+      return perms is map &&
+        perms.keys().hasAll([
+          'canCreateClosing', 'canViewAllClosings', 'canApproveClosings',
+          'canManageBranches', 'canManageEmployees', 'canExportReports'
+        ]) &&
+        perms.keys().hasOnly(allPermKeys()) &&
+        perms.values().hasOnly([true]);
+    }
+
+    function hasValidOptionalPermissionTypes(perms) {
+      return perms is map &&
+        perms.keys().hasOnly(allPermKeys()) &&
+        perms.values().hasOnly([true, false]);
+    }
+
+    function hasSafeNonManagerPermissions(role, perms) {
+      return hasValidOptionalPermissionTypes(perms) &&
+        perms.get('canManageBranches', false) == false &&
+        perms.get('canManageEmployees', false) == false && (
+          (role == 'supervisor' && perms.get('canCreateSuppliers', false) == false) || (
+            perms.get('canViewAllClosings', false) == false &&
+            perms.get('canApproveClosings', false) == false &&
+            perms.get('canExportReports', false) == false &&
+            perms.get('canManageSuppliers', false) == false &&
+            perms.get('canViewFinancialReports', false) == false && (
+              role == 'branch_manager' || (
+                perms.get('canManagePurchases', false) == false &&
+                perms.get('canCreateSuppliers', false) == false &&
+                perms.get('canViewSuppliers', false) == false
+              )
+            )
+          )
+        );
+    }
+
+    function hasValidStaffBranchBinding(data) {
+      return (data.role == 'supervisor' && (
+          !('branchId' in data) ||
+          data.branchId == '' ||
+          isBranchInOrg(data.branchId, data.orgId)
+        ) && (
+          !('branchIds' in data) ||
+          (data.branchIds is list && data.branchIds.size() == 0)
+        )) || (
+          data.role in ['branch_manager', 'employee'] &&
+          'branchId' in data &&
+          isBranchInOrg(data.branchId, data.orgId) && (
+            !('branchIds' in data) || (
+              data.branchIds is list &&
+              data.branchIds.size() == 1 &&
+              data.branchIds[0] == data.branchId
+            )
+          )
+        );
+    }
+
+    function isValidUserEmailString(val) {
+      return reqTrimStr(val, 3, 254) &&
+        val.trim().lower().matches('^[^\\s@/]+@[^\\s@/]+\\.[^\\s@/]+$');
+    }
+
+    function isValidStaffArchiveState(data) {
+      return optBool(data, 'isArchived') &&
+        (!('archivedAt' in data) || reqStr(data.archivedAt, 10, 64)) &&
+        (!('archivedBy' in data) || reqStr(data.archivedBy, 1, 128)) && (
+          !('isArchived' in data) ||
+          data.isArchived == false ||
+          (data.isActive == false && 'archivedAt' in data && data.archivedBy == request.auth.uid)
+        ) && (
+          data.isActive == false ||
+          !('isArchived' in data) ||
+          data.isArchived == false
+        );
+    }
+
+    function isValidInvitedManagerUserCreate(userId, data) {
+      let req = ['uid', 'orgId', 'email', 'displayName', 'role', 'isActive', 'createdAt'];
+      return request.auth.uid == userId &&
+        isVerifiedEmailUser() &&
+        data.keys().hasAll(req) &&
+        data.keys().hasOnly(req.concat(['permissions', 'phone'])) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.orgId) &&
+        data.role == 'manager' &&
+        data.isActive == true &&
+        isAuthEmailStr(data.email) &&
+        data.email.size() <= 254 &&
+        reqTrimStr(data.displayName, 1, 100) &&
+        optStr(data, 'phone', 25) &&
+        (!('permissions' in data) || isValidManagerPermissionsMap(data.permissions)) &&
+        isTsOrIso(data.createdAt) &&
+        hasActiveOrgSubscription(data.orgId) &&
+        isClaimingValidManagerInvite(data.orgId) &&
+        dAfter('organizations', data.orgId).ownerId == request.auth.uid;
+    }
+
+    function hasValidStaffEditableFields(next, changed) {
+      return (changed.hasAny(['email']) ? isValidUserEmailString(next.email) : true) &&
+        (changed.hasAny(['displayName']) ? reqTrimStr(next.displayName, 1, 100) : true) &&
+        (changed.hasAny(['phone']) ? optStr(next, 'phone', 25) : true) &&
+        next.isActive is bool &&
+        (changed.hasAny(['membershipStatus', 'isArchived']) ? (!('membershipStatus' in next) || next.membershipStatus == (next.get('isArchived', false) == true ? 'archived' : 'active')) : true) &&
+        (changed.hasAny(['isActive', 'isArchived', 'archivedAt', 'archivedBy']) ? isValidStaffArchiveState(next) : true) &&
+        (changed.hasAny(['role', 'branchId', 'branchIds']) ? hasValidStaffBranchBinding(next) : true) &&
+        (changed.hasAny(['role', 'permissions']) ? (!('permissions' in next) || hasSafeNonManagerPermissions(next.role, next.permissions)) : true);
+    }
+
+    function staffEditableKeys() {
+      return [
+        'role', 'branchId', 'branchIds', 'branchName', 'permissions', 'isActive',
+        'displayName', 'phone', 'email', 'isArchived', 'archivedAt', 'archivedBy',
+        'membershipStatus', 'updatedAt'
+      ];
+    }
+
+    function isValidStaffProfileUpdateBase(next, prev) {
+      return isStaffRole(prev.role) &&
+        isStaffRole(next.role) &&
+        prev.get('membershipStatus', 'active') != 'released' &&
+        next.get('membershipStatus', 'active') != 'released' &&
+        isValidId(prev.orgId) &&
+        next.orgId == prev.orgId;
+    }
+
+    function canManagerUpdateStaffProfile(next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      return (isValidStaffProfileUpdateBase(next, prev) && next.uid == prev.uid) ? (
+        changed.hasOnly(staffEditableKeys()) ? (
+          isOrgManager(prev.orgId) &&
+          hasActiveOrgSubscription(prev.orgId) &&
+          hasValidStaffEditableFields(next, changed)
+        ) : false
+      ) : false;
+    }
+
+    // Super Admin Cross-Organization Member Management helpers
+    function isTargetOrgOwner(orgId, userId, emailLower) {
+      let org = dGet('organizations', orgId);
+      return org.get('ownerId', '') == userId ||
+        org.get('ownerEmail', '').trim().lower() == emailLower;
+    }
+
+    function isTargetOrgActiveAndNotOwner(orgId, userId, emailLower) {
+      let org = dGet('organizations', orgId);
+      return org.get('isActive', true) == true &&
+        org.get('ownerId', '') != userId &&
+        org.get('ownerEmail', '').trim().lower() != emailLower;
+    }
+
+    function hasZeroedReleasedPermissions(perms) {
+      return perms is map &&
+        perms.keys().hasOnly(allPermKeys()) &&
+        perms.values().hasOnly([false]);
+    }
+
+    function hasAtomicMemberCreateAuditLog(userId, orgId, logId) {
+      return hasAtomicPlatformAuditLog(orgId, userId, logId, 'MEMBER_CREATED') &&
+        dAfter('platformAuditLogs', logId).targetType == 'member';
+    }
+
+    function isValidMemberAuditAction(action, prev, next, strictArch) {
+      let sameArch = next.get('isArchived', false) == prev.get('isArchived', false);
+      return action == 'MEMBER_ARCHIVED' ? (
+          prev.get('isArchived', false) == false &&
+          next.get('isArchived', false) == true &&
+          next.isActive == false
+        ) : action == 'MEMBER_REACTIVATED' ? (
+          (!strictArch || (prev.get('membershipStatus', 'active') != 'released' && isValidId(prev.orgId))) &&
+          (prev.get('isArchived', false) == true || prev.isActive == false) &&
+          next.isActive == true &&
+          next.get('isArchived', false) == false
+        ) : action == 'MEMBER_ROLE_CHANGED' ? (
+          next.role != prev.role && (!strictArch || sameArch)
+        ) : action == 'MEMBER_BRANCH_CHANGED' ? (
+          next.get('branchId', '') != prev.get('branchId', '') && (!strictArch || sameArch)
+        ) : action == 'MEMBER_UPDATED' && sameArch && next.isActive == prev.isActive;
+    }
+
+    function hasAtomicMemberUpdateAuditLog(userId, next, prev, logId) {
+      let logAfter = dAfter('platformAuditLogs', logId);
+      return isValidId(logId) &&
+        !dExists('platformAuditLogs', logId) &&
+        dExistsAfter('platformAuditLogs', logId) &&
+        logAfter.id == logId &&
+        logAfter.orgId == prev.orgId &&
+        logAfter.targetType == 'member' &&
+        logAfter.targetId == userId &&
+        logAfter.actorUid == request.auth.uid &&
+        isValidMemberAuditAction(logAfter.action, prev, next, true);
+    }
+
+    function hasAtomicMemberHistoryLinks(userId, orgId, historyId, logId, evType, expectedAction) {
+      let histAfter = dAfter('memberOrgHistory', historyId);
+      return isValidId(historyId) &&
+        !dExists('memberOrgHistory', historyId) &&
+        dExistsAfter('memberOrgHistory', historyId) &&
+        histAfter.id == historyId &&
+        histAfter.eventType == evType &&
+        histAfter.uid == userId &&
+        histAfter.orgId == orgId &&
+        histAfter.auditLogId == logId &&
+        histAfter.actorUid == request.auth.uid &&
+        hasAtomicPlatformAuditLog(orgId, userId, logId, expectedAction) &&
+        dAfter('platformAuditLogs', logId).targetType == 'member';
+    }
+
+    function hasFreshMemberHistoryAudit(userId, orgId, next, prev, evType, expectedAction) {
+      let nextAuditId = next.get('lastPlatformAuditLogId', '');
+      let nextHistoryId = next.get('lastMemberOrgHistoryId', '');
+      return (!('updatedAt' in next) || isTsOrIso(next.updatedAt)) &&
+        isValidId(nextHistoryId) &&
+        nextHistoryId != prev.get('lastMemberOrgHistoryId', '') &&
+        isValidId(nextAuditId) &&
+        nextAuditId != prev.get('lastPlatformAuditLogId', '') &&
+        hasAtomicMemberHistoryLinks(userId, orgId, nextHistoryId, nextAuditId, evType, expectedAction);
+    }
+
+    function memberReleaseKeys() {
+      return [
+        'orgId', 'membershipStatus', 'isActive', 'isArchived',
+        'archivedAt', 'archivedBy',
+        'branchId', 'branchIds', 'branchName', 'permissions',
+        'releasedFromOrgId', 'releasedFromOrgName', 'releasedAt', 'releasedBy', 'releaseReason',
+        'lastMemberOrgHistoryId', 'lastPlatformAuditLogId', 'updatedAt'
+      ];
+    }
+
+    function canSuperAdminCreateOrgMember(userId, next) {
+      let req = [
+        'uid', 'orgId', 'email', 'displayName', 'role', 'isActive',
+        'lastPlatformAuditLogId', 'createdAt'
+      ];
+      return next.keys().hasAll(req) &&
+        next.keys().hasOnly(req.concat([
+          'branchId', 'branchIds', 'branchName', 'phone',
+          'isArchived', 'membershipStatus', 'permissions', 'updatedAt'
+        ])) &&
+        next.uid == userId &&
+        isValidId(next.orgId) &&
+        dExists('organizations', next.orgId) &&
+        isStaffRole(next.role) &&
+        isValidUserEmailString(next.email) &&
+        next.email.trim().lower() != 'amoal2030@gmail.com' &&
+        reqTrimStr(next.displayName, 1, 100) &&
+        optStr(next, 'phone', 25) &&
+        optStr(next, 'branchName', 120) &&
+        next.isActive == true &&
+        (!('isArchived' in next) || next.isArchived == false) &&
+        (!('membershipStatus' in next) || next.membershipStatus == 'active') &&
+        isTsOrIso(next.createdAt) &&
+        (!('updatedAt' in next) || isTsOrIso(next.updatedAt)) &&
+        hasValidStaffBranchBinding(next) &&
+        (!('permissions' in next) || hasSafeNonManagerPermissions(next.role, next.permissions)) &&
+        hasAtomicMemberCreateAuditLog(userId, next.orgId, next.lastPlatformAuditLogId);
+    }
+
+    function canSuperAdminReleaseOrgMember(userId, next, prev, changed) {
+      let prevEmailLower = prev.get('email', '').trim().lower();
+      return (
+        prev.get('membershipStatus', 'active') != 'released' &&
+        isValidId(prev.orgId) &&
+        isStaffRole(prev.role) &&
+        next.role == prev.role &&
+        next.orgId == '' &&
+        next.get('membershipStatus', '') == 'released' &&
+        next.isActive == false &&
+        next.get('isArchived', false) == false &&
+        !next.keys().hasAny(['branchId', 'branchIds', 'branchName', 'archivedAt', 'archivedBy'])
+      ) ? (
+        changed.hasOnly(memberReleaseKeys()) ? (
+          dExists('organizations', prev.orgId) &&
+          !isTargetOrgOwner(prev.orgId, userId, prevEmailLower) &&
+          'permissions' in next &&
+          hasZeroedReleasedPermissions(next.permissions) &&
+          next.get('releasedFromOrgId', '') == prev.orgId &&
+          optStr(next, 'releasedFromOrgName', 120) &&
+          isValidIsoTimestamp(next.get('releasedAt', '')) &&
+          isAuthEmailStr(next.get('releasedBy', '')) &&
+          reqTrimStr(next.get('releaseReason', ''), 5, 500) &&
+          hasFreshMemberHistoryAudit(userId, prev.orgId, next, prev, 'released', 'MEMBER_ORG_MEMBERSHIP_RELEASED')
+        ) : false
+      ) : false;
+    }
+
+    function canSuperAdminAssignReleasedOrgMember(userId, next, prev, changed) {
+      let prevEmailLower = prev.get('email', '').trim().lower();
+      return (
+        prev.get('membershipStatus', '') == 'released' &&
+        prev.orgId == '' &&
+        prev.isActive == false &&
+        isValidId(next.orgId) &&
+        isStaffRole(next.role) &&
+        next.get('membershipStatus', '') == 'active' &&
+        next.isActive == true &&
+        next.get('isArchived', false) == false &&
+        !next.keys().hasAny(['archivedAt', 'archivedBy', 'releasedFromOrgId', 'releasedFromOrgName', 'releasedAt', 'releasedBy', 'releaseReason'])
+      ) ? (
+        changed.hasOnly(memberReleaseKeys().concat(['role', 'reassignedAt', 'reassignedBy'])) ? (
+          dExists('organizations', next.orgId) &&
+          isTargetOrgActiveAndNotOwner(next.orgId, userId, prevEmailLower) &&
+          hasValidStaffBranchBinding(next) &&
+          optStr(next, 'branchName', 120) &&
+          'permissions' in next &&
+          hasSafeNonManagerPermissions(next.role, next.permissions) &&
+          isValidIsoTimestamp(next.get('reassignedAt', '')) &&
+          isAuthEmailStr(next.get('reassignedBy', '')) &&
+          hasFreshMemberHistoryAudit(userId, next.orgId, next, prev, 'assigned', 'MEMBER_ORG_MEMBERSHIP_ASSIGNED')
+        ) : false
+      ) : false;
+    }
+
+    function canSuperAdminStandardOrgMemberUpdate(userId, next, prev, changed) {
+      let nextAuditId = next.get('lastPlatformAuditLogId', '');
+      return isValidStaffProfileUpdateBase(next, prev) ? (
+        changed.hasOnly(staffEditableKeys().concat(['lastPlatformAuditLogId'])) ? (
+          dExists('organizations', prev.orgId) &&
+          isValidId(nextAuditId) &&
+          nextAuditId != prev.get('lastPlatformAuditLogId', '') &&
+          (changed.hasAny(['branchName']) ? optStr(next, 'branchName', 120) : true) &&
+          hasValidStaffEditableFields(next, changed) &&
+          hasAtomicMemberUpdateAuditLog(userId, next, prev, nextAuditId)
+        ) : false
+      ) : false;
+    }
+
+    function canSuperAdminUpdateOrgMember(userId, next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      let isIdentitySafe = next.uid == prev.uid &&
+        next.uid == userId &&
+        prev.get('email', '').trim().lower() != 'amoal2030@gmail.com' &&
+        next.get('email', '').trim().lower() != 'amoal2030@gmail.com';
+      return !isIdentitySafe ? false : (
+        next.get('membershipStatus', 'active') == 'released'
+          ? canSuperAdminReleaseOrgMember(userId, next, prev, changed)
+          : prev.get('membershipStatus', 'active') == 'released'
+            ? canSuperAdminAssignReleasedOrgMember(userId, next, prev, changed)
+            : canSuperAdminStandardOrgMemberUpdate(userId, next, prev, changed)
+      );
+    }
+
+    function hasValidMemberTransitionForAudit(logId, memberId, orgId, action) {
+      return action == 'MEMBER_CREATED' ? (
+        !dExists('users', memberId) &&
+        dExistsAfter('users', memberId) &&
+        dAfter('users', memberId).uid == memberId &&
+        dAfter('users', memberId).orgId == orgId &&
+        isStaffRole(dAfter('users', memberId).role) &&
+        dAfter('users', memberId).get('lastPlatformAuditLogId', '') == logId
+      ) : (
+        dExists('users', memberId) &&
+        hasValidMemberUpdateTransitionForAudit(logId, memberId, orgId, action)
+      );
+    }
+
+    function hasValidMemberUpdateTransitionForAudit(logId, memberId, orgId, action) {
+      let uBefore = dGet('users', memberId);
+      let uAfter = dAfter('users', memberId);
+      return uBefore.orgId == orgId &&
+        uAfter.orgId == orgId &&
+        uBefore.get('membershipStatus', 'active') != 'released' &&
+        uAfter.get('membershipStatus', 'active') != 'released' &&
+        isStaffRole(uBefore.role) &&
+        isStaffRole(uAfter.role) &&
+        uBefore.get('lastPlatformAuditLogId', '') != logId &&
+        uAfter.get('lastPlatformAuditLogId', '') == logId &&
+        isValidMemberAuditAction(action, uBefore, uAfter, false);
+    }
+
+    function isMemberReleaseAssignTransition(uBefore, uAfter, orgId, isRelease) {
+      return isRelease ? (
+        uBefore.orgId == orgId &&
+        uBefore.get('membershipStatus', 'active') != 'released' &&
+        uAfter.orgId == '' &&
+        uAfter.get('membershipStatus', '') == 'released' &&
+        uAfter.isActive == false
+      ) : (
+        uBefore.orgId == '' &&
+        uBefore.get('membershipStatus', '') == 'released' &&
+        uBefore.isActive == false &&
+        uAfter.orgId == orgId &&
+        uAfter.get('membershipStatus', '') == 'active' &&
+        uAfter.isActive == true
+      );
+    }
+
+    function hasValidMemberReleaseOrAssignForAudit(logId, data) {
+      let historyId = ('metadata' in data && data.metadata is map) ? data.metadata.get('historyId', '') : '';
+      let memberId = data.targetId;
+      let uBefore = dGet('users', memberId);
+      let uAfter = dAfter('users', memberId);
+      let histAfter = dAfter('memberOrgHistory', historyId);
+      return isValidId(historyId) &&
+        dExists('users', memberId) &&
+        dExistsAfter('memberOrgHistory', historyId) &&
+        uBefore.get('lastPlatformAuditLogId', '') != logId &&
+        uAfter.get('lastPlatformAuditLogId', '') == logId &&
+        uAfter.get('lastMemberOrgHistoryId', '') == historyId &&
+        histAfter.id == historyId &&
+        histAfter.uid == memberId &&
+        histAfter.orgId == data.orgId &&
+        histAfter.auditLogId == logId && (
+          data.action == 'MEMBER_ORG_MEMBERSHIP_RELEASED'
+            ? (histAfter.eventType == 'released' && isMemberReleaseAssignTransition(uBefore, uAfter, data.orgId, true))
+            : data.action == 'MEMBER_ORG_MEMBERSHIP_ASSIGNED'
+              ? (histAfter.eventType == 'assigned' && isMemberReleaseAssignTransition(uBefore, uAfter, data.orgId, false))
+              : false
+        );
+    }
+
+    function canSuperAdminCreateMemberOrgHistory(historyId, data) {
+      let req = [
+        'id', 'eventType', 'uid', 'email', 'displayName', 'orgId', 'orgName',
+        'role', 'effectiveAt', 'actorUid', 'actorEmail', 'reason', 'auditLogId', 'createdAt'
+      ];
+      let uBefore = dGet('users', data.uid);
+      let uAfter = dAfter('users', data.uid);
+      let logAfter = dAfter('platformAuditLogs', data.auditLogId);
+      let isRel = data.eventType == 'released';
+      return data.keys().hasAll(req) &&
+        data.keys().hasOnly(req.concat(['previousOrgId', 'previousOrgName', 'branchId', 'branchName', 'joinedAt'])) &&
+        data.id == historyId &&
+        data.eventType in ['released', 'assigned'] &&
+        isValidId3(data.uid, data.orgId, data.auditLogId) &&
+        isValidUserEmailString(data.email) &&
+        data.email.trim().lower() != 'amoal2030@gmail.com' &&
+        reqTrimStr(data.displayName, 1, 100) &&
+        reqTrimStr(data.orgName, 1, 120) &&
+        (!('previousOrgId' in data) || isValidId(data.previousOrgId)) &&
+        optStr(data, 'previousOrgName', 120) &&
+        isStaffRole(data.role) &&
+        (!('branchId' in data) || isValidId(data.branchId)) &&
+        optStr(data, 'branchName', 120) &&
+        (!('joinedAt' in data) || isTsOrIso(data.joinedAt)) &&
+        isValidIsoTimestamp(data.effectiveAt) &&
+        isValidIsoTimestamp(data.createdAt) &&
+        data.actorUid == request.auth.uid &&
+        isAuthEmailStr(data.actorEmail) &&
+        reqTrimStr(data.reason, 5, 500) &&
+        dExists('users', data.uid) &&
+        dExistsAfter('platformAuditLogs', data.auditLogId) &&
+        uAfter.get('lastMemberOrgHistoryId', '') == historyId &&
+        uAfter.get('lastPlatformAuditLogId', '') == data.auditLogId &&
+        logAfter.id == data.auditLogId &&
+        logAfter.targetId == data.uid &&
+        logAfter.orgId == data.orgId &&
+        logAfter.actorUid == request.auth.uid &&
+        isMemberReleaseAssignTransition(uBefore, uAfter, data.orgId, isRel) &&
+        logAfter.action == (isRel ? 'MEMBER_ORG_MEMBERSHIP_RELEASED' : 'MEMBER_ORG_MEMBERSHIP_ASSIGNED');
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isAuthId(userId) && (
+        isSuperAdmin() ||
+        request.auth.uid == userId ||
+        (
+          resource != null &&
+          hasValidUserDoc() &&
+          isOrgManager(existing().orgId) &&
+          hasActiveOrgSubscription(existing().orgId)
+        )
+      );
+
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        (
+          hasValidUserDoc() && (
+            resource.data.uid == request.auth.uid ||
+            (isOrgManager(resource.data.orgId) && hasActiveOrgSubscription(getUserData().orgId))
+          )
+        )
+      );
+
+      function canCreateUserDoc(userId) {
+        let data = incoming();
+        return isSuperAdmin() ? (
+          canSuperAdminCreateOrgMember(userId, data)
+        ) : data.get('role', '') == 'manager' ? (
+          isValidInvitedManagerUserCreate(userId, data)
+        ) : (
+          hasValidUserDoc() &&
+          isOrgManager(data.orgId) &&
+          hasActiveOrgSubscription(data.orgId) &&
+          isStaffRole(data.role) &&
+          data.uid == userId &&
+          isValidUserEmailString(data.email) &&
+          reqTrimStr(data.displayName, 1, 100) &&
+          optStr(data, 'phone', 25) &&
+          data.isActive is bool &&
+          (!('isArchived' in data) || data.isArchived == false) &&
+          (!('membershipStatus' in data) || data.membershipStatus == 'active') &&
+          hasValidStaffBranchBinding(data) &&
+          (!('permissions' in data) || hasSafeNonManagerPermissions(data.role, data.permissions))
+        );
+      }
+
+      allow create: if isAuthId(userId) && canCreateUserDoc(userId);
+
+      function canSelfUpdateUser(d, p) {
+        return p.isActive == true &&
+          d.role == p.role &&
+          d.orgId == p.orgId &&
+          d.isActive == p.isActive &&
+          isOrgRole(d.role) &&
+          d.diff(p).affectedKeys().hasOnly(['displayName', 'phone']) &&
+          reqStr(d.displayName, 1, 100) &&
+          optStr(d, 'phone', 25) &&
+          hasActiveOrgSubscription(p.orgId);
+      }
+
+      allow update: if isAuthId(userId) && (
+        isSuperAdmin()
+          ? canSuperAdminUpdateOrgMember(userId, request.resource.data, resource.data)
+          : request.auth.uid == userId
+            ? canSelfUpdateUser(request.resource.data, resource.data)
+            : canManagerUpdateStaffProfile(request.resource.data, resource.data)
+      );
+
+      allow delete: if false;
+    }
+
+    function branchBaseKeys() {
+      return [
+        'name', 'code', 'address', 'phone', 'isActive', 'lifecycleStatus',
+        'subscriptionStartAt', 'feeDueAt', 'monthlyFeeSar',
+        'paymentStatus', 'lastPaidAt', 'lastPaidBy', 'paymentNote', 'updatedAt'
+      ];
+    }
+
+    function branchExemptKeys() {
+      return [
+        'billingExempt', 'billingExemptMode', 'billingExemptScope',
+        'exemptReason', 'exemptGrantedAt', 'exemptGrantedBy',
+        'exemptRevokedAt', 'exemptRevokedBy', 'exemptRevokeReason',
+        'exemptLastAuditLogId'
+      ];
+    }
+
+    function hasValidBranchBillingFields(data) {
+      return optStr3(data, 'code', 20, 'address', 255, 'phone', 25) &&
+        (!('lifecycleStatus' in data) || data.lifecycleStatus in ['active', 'suspended', 'purged_from_db']) &&
+        (!('monthlyFeeSar' in data) || (data.monthlyFeeSar is number && data.monthlyFeeSar >= 0 && data.monthlyFeeSar <= 100000)) &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['paid', 'unpaid', 'overdue', 'exempt']) &&
+        optNullTs3(data, 'subscriptionStartAt', 'feeDueAt', 'lastPaidAt') &&
+        optNullTs3(data, 'suspendedAt', 'gracePeriodEndsAt', 'driveBackupVerifiedAt') &&
+        (!('purgedFromDbAt' in data) || data.purgedFromDbAt == null || data.purgedFromDbAt is timestamp) &&
+        optNullStr3(data, 'lastPaidBy', 150, 'paymentNote', 500, 'suspendedBy', 150) &&
+        optNullStr3(data, 'suspensionReason', 500, 'driveBackupVerifiedBy', 150, 'purgedFromDbBy', 150) &&
+        (!('driveBackupVerified' in data) || data.driveBackupVerified is bool) &&
+        (!('driveBackupArchivedClosingsCount' in data) || (data.driveBackupArchivedClosingsCount is int && data.driveBackupArchivedClosingsCount >= 0));
+    }
+
+    function isBranchGraceExpiredData(b) {
+      return b.isActive == false &&
+        'lifecycleStatus' in b && b.lifecycleStatus in ['suspended', 'purged_from_db'] &&
+        'suspendedAt' in b && b.suspendedAt is timestamp &&
+        'gracePeriodEndsAt' in b && b.gracePeriodEndsAt is timestamp &&
+        b.gracePeriodEndsAt >= b.suspendedAt + duration.value(30, 'd') &&
+        request.time >= b.gracePeriodEndsAt;
+    }
+
+    function isBranchGraceExpiredForInspection(branchId) {
+      return isValidId(branchId) &&
+        dExists('branches', branchId) &&
+        isBranchGraceExpiredData(dGet('branches', branchId));
+    }
+
+    function isBranchEligibleForDbPurgeData(b) {
+      return 'lifecycleStatus' in b && b.lifecycleStatus == 'suspended' &&
+        isBranchGraceExpiredData(b) &&
+        'driveBackupVerified' in b && b.driveBackupVerified == true &&
+        'driveBackupVerifiedAt' in b && b.driveBackupVerifiedAt is timestamp;
+    }
+
+    function isBranchEligibleForDbPurge(branchId) {
+      return isValidId(branchId) &&
+        dExists('branches', branchId) &&
+        isBranchEligibleForDbPurgeData(dGet('branches', branchId));
+    }
+
+    function hasValidBranchLifecycleState(nextData) {
+      return (
+        nextData.isActive == true &&
+        (!('lifecycleStatus' in nextData) || nextData.lifecycleStatus == 'active') &&
+        (!('driveBackupVerified' in nextData) || nextData.driveBackupVerified == false)
+      ) || (
+        nextData.isActive == false &&
+        'lifecycleStatus' in nextData &&
+        nextData.lifecycleStatus in ['suspended', 'purged_from_db'] &&
+        'suspendedAt' in nextData && nextData.suspendedAt is timestamp &&
+        'gracePeriodEndsAt' in nextData && nextData.gracePeriodEndsAt is timestamp &&
+        nextData.gracePeriodEndsAt >= nextData.suspendedAt + duration.value(30, 'd') &&
+        (
+          !('driveBackupVerified' in nextData) ||
+          nextData.driveBackupVerified == false || (
+            nextData.driveBackupVerified == true &&
+            'driveBackupVerifiedAt' in nextData &&
+            nextData.driveBackupVerifiedAt is timestamp &&
+            request.time >= nextData.gracePeriodEndsAt
+          )
+        )
+      );
+    }
+
+    // Independent Branch Exemption & Bulk All-Branch Exemption helpers (Super Admin only; atomic audit coupling)
+    function hasBranchExemptionTransition(changed, next, prev) {
+      return changed.hasAny(branchExemptKeys()) ||
+        (
+          changed.hasAny(['paymentStatus']) &&
+          (next.get('paymentStatus', '') == 'exempt' || prev.get('paymentStatus', '') == 'exempt')
+        );
+    }
+
+    function hasValidBranchExemptionPayloadTypes(data) {
+      return (!('billingExempt' in data) || data.billingExempt is bool) &&
+        (!('billingExemptMode' in data) || data.billingExemptMode == null || data.billingExemptMode in ['billing_exempt', 'legacy_unrestricted']) &&
+        (!('billingExemptScope' in data) || data.billingExemptScope == null || data.billingExemptScope == 'branch_permanent') &&
+        (!('exemptReason' in data) || data.exemptReason == null || (data.exemptReason is string && data.exemptReason.trim().size() >= 5 && data.exemptReason.size() <= 500)) &&
+        (!('exemptGrantedAt' in data) || data.exemptGrantedAt == null || data.exemptGrantedAt is timestamp) &&
+        (!('exemptGrantedBy' in data) || data.exemptGrantedBy == null || (data.exemptGrantedBy is string && data.exemptGrantedBy.size() <= 150)) &&
+        (!('exemptRevokedAt' in data) || data.exemptRevokedAt == null || data.exemptRevokedAt is timestamp) &&
+        (!('exemptRevokedBy' in data) || data.exemptRevokedBy == null || (data.exemptRevokedBy is string && data.exemptRevokedBy.size() <= 150)) &&
+        (!('exemptRevokeReason' in data) || data.exemptRevokeReason == null || (data.exemptRevokeReason is string && data.exemptRevokeReason.trim().size() >= 5 && data.exemptRevokeReason.size() <= 500)) &&
+        (!('exemptLastAuditLogId' in data) || data.exemptLastAuditLogId == null || isValidId(data.exemptLastAuditLogId));
+    }
+
+    function hasAtomicBranchExemptionAuditLog(branchId, orgId, logId, isGrant) {
+      let logAfter = getAfter(/databases/$(database)/documents/platformAuditLogs/$(logId)).data;
+      return isValidId(logId) &&
+        !exists(/databases/$(database)/documents/platformAuditLogs/$(logId)) &&
+        existsAfter(/databases/$(database)/documents/platformAuditLogs/$(logId)) &&
+        logAfter.id == logId &&
+        logAfter.orgId == orgId &&
+        logAfter.actorUid == request.auth.uid && (
+          isGrant ? (
+            logAfter.action == 'BRANCH_BILLING_EXEMPTION_GRANTED' ? (
+              logAfter.targetType == 'branch' && logAfter.targetId == branchId
+            ) : logAfter.action == 'ORG_BRANCHES_BULK_EXEMPTION_GRANTED' ? (
+              logAfter.targetType in ['organization', 'branch'] && logAfter.targetId == orgId
+            ) : false
+          ) : (
+            logAfter.targetType == 'branch' &&
+            logAfter.targetId == branchId &&
+            logAfter.action == 'BRANCH_BILLING_EXEMPTION_REVOKED'
+          )
+        );
+    }
+
+    function canSuperAdminGrantBranchExemption(branchId, next, prev, changed) {
+      let nextAuditId = next.get('exemptLastAuditLogId', '');
+      return prev.get('lifecycleStatus', 'active') != 'purged_from_db' &&
+        !changed.hasAny(['subscriptionStartAt', 'lastPaidAt', 'lastPaidBy', 'paymentNote']) &&
+        hasValidBranchExemptionPayloadTypes(next) &&
+        next.get('billingExempt', false) == true &&
+        next.get('billingExemptScope', '') == 'branch_permanent' &&
+        next.get('billingExemptMode', '') in ['billing_exempt', 'legacy_unrestricted'] &&
+        next.get('paymentStatus', '') == 'exempt' &&
+        next.get('monthlyFeeSar', -1) == 0 &&
+        'exemptReason' in next && next.exemptReason is string && next.exemptReason.trim().size() >= 5 && next.exemptReason.size() <= 500 &&
+        'exemptGrantedAt' in next && next.exemptGrantedAt is timestamp &&
+        'exemptGrantedBy' in next && next.exemptGrantedBy is string && next.exemptGrantedBy.trim().lower() == authEmailLower() &&
+        nextAuditId is string && nextAuditId.size() > 0 &&
+        nextAuditId != prev.get('exemptLastAuditLogId', '') &&
+        hasAtomicBranchExemptionAuditLog(branchId, prev.orgId, nextAuditId, true);
+    }
+
+    function canSuperAdminRevokeBranchExemption(branchId, next, prev, changed) {
+      let nextAuditId = next.get('exemptLastAuditLogId', '');
+      return (prev.get('billingExempt', false) == true || prev.get('paymentStatus', '') == 'exempt') &&
+        !changed.hasAny(['subscriptionStartAt', 'lastPaidAt', 'lastPaidBy', 'paymentNote', 'exemptGrantedAt', 'exemptGrantedBy', 'exemptReason']) &&
+        hasValidBranchExemptionPayloadTypes(next) &&
+        next.get('billingExempt', false) == false &&
+        next.get('paymentStatus', '') in ['paid', 'unpaid', 'overdue'] &&
+        'exemptRevokedAt' in next && next.exemptRevokedAt is timestamp &&
+        'exemptRevokedBy' in next && next.exemptRevokedBy is string && next.exemptRevokedBy.trim().lower() == authEmailLower() &&
+        'exemptRevokeReason' in next && next.exemptRevokeReason is string && next.exemptRevokeReason.trim().size() >= 5 && next.exemptRevokeReason.size() <= 500 &&
+        nextAuditId is string && nextAuditId.size() > 0 &&
+        nextAuditId != prev.get('exemptLastAuditLogId', '') &&
+        hasAtomicBranchExemptionAuditLog(branchId, prev.orgId, nextAuditId, false);
+    }
+
+    function hasValidBranchExemptionTransitionForAudit(logId, branchId, orgId, action) {
+      let bBefore = dGet('branches', branchId);
+      let bAfter = dAfter('branches', branchId);
+      return dExists('branches', branchId) &&
+        bBefore.orgId == orgId &&
+        bAfter.orgId == orgId &&
+        bBefore.get('exemptLastAuditLogId', '') != logId &&
+        bAfter.get('exemptLastAuditLogId', '') == logId && (
+          action == 'BRANCH_BILLING_EXEMPTION_GRANTED' ? (
+            bAfter.get('billingExempt', false) == true &&
+            bAfter.get('paymentStatus', '') == 'exempt' &&
+            bAfter.get('monthlyFeeSar', -1) == 0
+          ) : action == 'BRANCH_BILLING_EXEMPTION_REVOKED' ? (
+            (bBefore.get('billingExempt', false) == true || bBefore.get('paymentStatus', '') == 'exempt') &&
+            bAfter.get('billingExempt', false) == false &&
+            bAfter.get('paymentStatus', '') in ['paid', 'unpaid', 'overdue']
+          ) : false
+        );
+    }
+
+    function hasValidBulkBranchesExemptionForAudit(logId, orgId, data) {
+      let primaryBranchId = 'metadata' in data && data.metadata is map ? data.metadata.get('primaryBranchId', '') : '';
+      return isValidId(primaryBranchId) &&
+        dExists('organizations', orgId) &&
+        hasValidBranchExemptionTransitionForAudit(logId, primaryBranchId, orgId, 'BRANCH_BILLING_EXEMPTION_GRANTED');
+    }
+
+    function canSuperAdminCreateBranch(branchId, d) {
+      return d.keys().hasAll(['id', 'orgId', 'name', 'isActive']) &&
+        d.keys().hasOnly(branchBaseKeys().concat(['id', 'orgId', 'driveFolderId', 'driveFolderName', 'driveFolderLink', 'createdAt'])) &&
+        d.id == branchId &&
+        isValidId(d.orgId) &&
+        dExistsAfter('organizations', d.orgId) &&
+        reqStr(d.name, 2, 100) &&
+        d.isActive == true &&
+        hasValidBranchBillingFields(d) && (
+          d.get('paymentStatus', '') == 'exempt'
+            ? (d.get('monthlyFeeSar', 0) == 0 && isParentOrgFeeExemptForBranchCreate(d.orgId))
+            : true
+        );
+    }
+
+    function canSuperAdminUpdateBranch(branchId, next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      return (
+        next.id == prev.id &&
+        next.orgId == prev.orgId &&
+        changed.hasOnly([
+          'name', 'code', 'address', 'phone', 'isActive', 'lifecycleStatus',
+          'subscriptionStartAt', 'feeDueAt', 'monthlyFeeSar',
+          'paymentStatus', 'lastPaidAt', 'lastPaidBy', 'paymentNote', 'updatedAt',
+          'suspendedAt', 'suspendedBy', 'suspensionReason', 'gracePeriodEndsAt',
+          'driveBackupVerified', 'driveBackupVerifiedAt', 'driveBackupVerifiedBy', 'driveBackupArchivedClosingsCount',
+          'purgedFromDbAt', 'purgedFromDbBy',
+          'billingExempt', 'billingExemptMode', 'billingExemptScope',
+          'exemptReason', 'exemptGrantedAt', 'exemptGrantedBy',
+          'exemptRevokedAt', 'exemptRevokedBy', 'exemptRevokeReason',
+          'exemptLastAuditLogId'
+        ])
+      ) ? (
+        (changed.hasAny(['name']) ? reqStr(next.name, 2, 100) : true) &&
+        next.isActive is bool &&
+        hasValidBranchBillingFields(next) &&
+        (
+          changed.hasAny(['isActive', 'lifecycleStatus', 'suspendedAt', 'gracePeriodEndsAt', 'driveBackupVerified', 'driveBackupVerifiedAt'])
+            ? hasValidBranchLifecycleState(next)
+            : true
+        ) &&
+        (
+          hasBranchExemptionTransition(changed, next, prev) ? (
+            next.get('billingExempt', false) == true
+              ? canSuperAdminGrantBranchExemption(branchId, next, prev, changed)
+              : canSuperAdminRevokeBranchExemption(branchId, next, prev, changed)
+          ) : true
+        )
+      ) : false;
+    }
+
+    function isParentOrgFeeExemptForBranchCreate(orgId) {
+      let org = dAfter('organizations', orgId);
+      return isOrgPermanentlyBillingExempt(org) || !hasAnySubscriptionField(org);
+    }
+
+    function isParentOrgDriveOwnerActive(orgId) {
+      let org = dGet('organizations', orgId);
+      return isValidId(orgId) &&
+        dExists('organizations', orgId) &&
+        'ownerId' in org && org.ownerId is string && org.ownerId.size() > 0 &&
+        org.ownerId == request.auth.uid &&
+        isOrgSubscriptionAllowed(org);
+    }
+
+    // Dedicated, independent Organization Owner branch Drive folder metadata gate.
+    function canOrgOwnerSyncBranchDriveFolder(branchId, next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      let isActiveBranch = prev.get('isActive', false) == true &&
+        prev.get('lifecycleStatus', 'active') == 'active';
+      let isClearingAllDriveFields = !('driveFolderId' in next) &&
+        !('driveFolderName' in next) &&
+        !('driveFolderLink' in next);
+      return 'orgId' in prev &&
+        isValidId(prev.orgId) &&
+        next.orgId == prev.orgId &&
+        prev.get('id', branchId) == branchId &&
+        next.get('id', branchId) == prev.get('id', branchId) &&
+        changed.hasOnly(['driveFolderId', 'driveFolderName', 'driveFolderLink']) &&
+        optStr(next, 'driveFolderId', 256) &&
+        optStr(next, 'driveFolderName', 256) &&
+        optStr(next, 'driveFolderLink', 1024) &&
+        (isActiveBranch || (isClearingAllDriveFields && changed.size() > 0)) &&
+        isOrgManager(prev.orgId) &&
+        isParentOrgDriveOwnerActive(prev.orgId);
+    }
+
+    function canUpdateBranch(branchId, next, prev) {
+      let changed = next.diff(prev).affectedKeys();
+      return changed.hasAny(['driveFolderId', 'driveFolderName', 'driveFolderLink'])
+        ? canOrgOwnerSyncBranchDriveFolder(branchId, next, prev)
+        : (
+          (isSuperAdmin() ? canSuperAdminUpdateBranch(branchId, next, prev) : false) ||
+          (changed.size() == 0 ? canOrgOwnerSyncBranchDriveFolder(branchId, next, prev) : false)
+        );
+    }
+
+    // Branches Collection
+    // Branch creation, billing, exemptions, suspension, and verified DB purge are strictly restricted to verified Super Admin (amoal2030@gmail.com).
+    match /branches/{branchId} {
+      allow get: if isSignedIn() && isValidId(branchId) && (
+        isSuperAdmin() ||
+        (isOrgMember(existing().orgId) && hasActiveOrgSubscription(existing().orgId))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        (
+          hasValidUserDoc() &&
+          getUserData().isActive == true &&
+          existing().orgId == getUserData().orgId &&
+          hasActiveOrgSubscription(getUserData().orgId)
+        )
+      );
+
+      allow create: if isSignedIn() && isValidId(branchId) &&
+        isSuperAdmin() &&
+        canSuperAdminCreateBranch(branchId, incoming());
+
+      allow update: if isSignedIn() && isValidId(branchId) &&
+        canUpdateBranch(branchId, incoming(), existing());
+
+      allow delete: if isSuperAdmin() &&
+        isValidId(branchId) &&
+        isBranchEligibleForDbPurgeData(existing());
+    }
+
+    function hasImmutableClosingIdentity(nextData, prevData) {
+      return nextData.orgId == prevData.orgId &&
+        nextData.branchId == prevData.branchId &&
+        nextData.employeeId == prevData.employeeId &&
+        nextData.date == prevData.date &&
+        nextData.period == prevData.period &&
+        nextData.createdAt == prevData.createdAt;
+    }
+
+    function canReadClosing(u, data, checkDataOrgSub) {
+      let orgSubId = checkDataOrgSub ? data.orgId : u.orgId;
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        hasActiveOrgSubscription(orgSubId) && (
+          u.role == 'manager' ||
+          (
+            u.role == 'supervisor' && (
+              userHasPermission(u, 'canViewAllClosings') ||
+              userHasPermission(u, 'canApproveClosings') ||
+              userHasPermission(u, 'canViewFinancialReports') ||
+              userHasPermission(u, 'canExportReports') ||
+              data.employeeId == request.auth.uid
+            )
+          ) ||
+          (
+            u.role in ['branch_manager', 'employee'] &&
+            userHasSingleAssignedBranch(u, data.branchId)
+          )
+        );
+    }
+
+    function canCreateClosingForBranch(u, branchId) {
+      return u.role == 'manager' ||
+        (u.role == 'supervisor' && userHasPermission(u, 'canCreateClosing')) ||
+        (
+          u.role in ['branch_manager', 'employee'] &&
+          u.get('permissions', {}).get('canCreateClosing', true) == true &&
+          userHasSingleAssignedBranch(u, branchId)
+        );
+    }
+
+    function canCreateClosing(u, data) {
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        data.employeeId == request.auth.uid &&
+        data.period in ['morning', 'evening'] &&
+        data.cashSales >= 0 &&
+        data.cardSales >= 0 &&
+        data.expenses >= 0 &&
+        data.status in ['draft', 'pending_review'] &&
+        canCreateClosingForBranch(u, data.branchId) &&
+        hasActiveOrgSubscriptionDirect(data.orgId) &&
+        isBranchInOrgDirect(data.branchId, data.orgId);
+    }
+
+    function canUpdateClosing(nextData, prevData) {
+      let u = getUserData();
+      let orgId = prevData.orgId;
+      let isMember = u.isActive == true && u.orgId == orgId;
+      let isManager = u.role == 'manager';
+      let canApprove = isManager || (u.role == 'supervisor' && userHasPermission(u, 'canApproveClosings'));
+      let prevVals = nextData.get('previousValues', null);
+      return isMember &&
+        hasImmutableClosingIdentity(nextData, prevData) && (
+          prevData.status != 'approved' ? (
+            (canApprove && nextData.status in ['approved', 'rejected']) ||
+            (canCreateClosingForBranch(u, prevData.branchId) && prevData.employeeId == request.auth.uid && nextData.status in ['draft', 'pending_review'])
+          ) : (
+            // Admin correction on approved closings remains strictly limited to top-level org manager
+            nextData.status == 'approved' &&
+            isManager &&
+            nextData.correctedBy == request.auth.uid &&
+            nextData.correctionReason is string && nextData.correctionReason.size() >= 5 &&
+            prevVals is map &&
+            prevVals.cashSales == prevData.cashSales &&
+            prevVals.cardSales == prevData.cardSales &&
+            prevVals.expenses == prevData.expenses &&
+            prevVals.totalSales == prevData.totalSales &&
+            hasValidHalalaShiftAccounting(nextData)
+          )
+        ) &&
+        hasActiveOrgSubscriptionDirect(orgId);
+    }
+
+    // Shift Closings Collection
+    // Strictly enforces role + single-branch isolation on reads & writes
+    // Super Admin can read/delete ONLY records belonging to a branch whose 30-day suspension grace expired AND Drive backup is verified.
+    match /closings/{closingId} {
+      allow get: if isAuthId(closingId) && (
+        (hasValidUserDoc() && canReadClosing(getUserData(), existing(), true)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow list: if isSignedIn() && (
+        (hasValidUserDoc() && canReadClosing(getUserData(), existing(), false)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow create: if isAuthId(closingId) &&
+        canCreateClosing(getUserData(), incoming());
+
+      allow update: if isAuthId(closingId) &&
+        canUpdateClosing(incoming(), existing());
+
+      allow delete: if isSuperAdmin() &&
+        isValidId(closingId) &&
+        isBranchEligibleForDbPurge(existing().branchId) && (
+          existing().status != 'approved' || (
+            dExists('closingArchives', closingId) &&
+            dGet('closingArchives', closingId).archiveStatus == 'archived'
+          )
+        );
+    }
+
+    // Shared actor role checks for Purchases, Purchase Items, Purchase Attachments, and Suppliers
+    function canManagePurchasesRole(u, branchId) {
+      return u.role == 'manager' ||
+        (u.role == 'supervisor' && userHasPermission(u, 'canManagePurchases')) ||
+        (
+          u.role == 'branch_manager' &&
+          branchManagerHasDefaultPermission(u, 'canManagePurchases') &&
+          userHasSingleAssignedBranch(u, branchId)
+        );
+    }
+
+    function canReadPurchaseRole(u, branchId) {
+      return u.role == 'manager' ||
+        (
+          u.role == 'supervisor' && (
+            userHasPermission(u, 'canManagePurchases') ||
+            userHasPermission(u, 'canViewFinancialReports') ||
+            userHasPermission(u, 'canExportReports')
+          )
+        ) ||
+        (u.role == 'branch_manager' && userHasSingleAssignedBranch(u, branchId));
+    }
+
+    function canCreateSupplierRole(u) {
+      return u.role == 'manager' ||
+        (u.role == 'supervisor' && userHasPermission(u, 'canManageSuppliers')) ||
+        (u.role == 'branch_manager' && userHasPermission(u, 'canCreateSuppliers') && hasValidSingleAssignedBranchInOrg(u));
+    }
+
+    // Suppliers Collection (Phase 4.4: Organization-isolated, soft-deactivated only, zero delete)
+    match /suppliers/{supplierId} {
+      function hasValidSupplierFields(data) {
+        let req = ['id', 'orgId', 'name', 'isActive', 'createdBy', 'createdAt', 'updatedAt'];
+        return data.keys().hasAll(req) &&
+          data.keys().hasOnly(req.concat([
+            'contactPerson', 'companyName', 'taxNumber', 'phone', 'email', 'address', 'notes', 'openingBalance'
+          ])) &&
+          reqTrimStr(data.name, 2, 120) &&
+          optStr3(data, 'contactPerson', 120, 'companyName', 150, 'taxNumber', 40) &&
+          optStr3(data, 'phone', 25, 'email', 254, 'address', 255) &&
+          optStr(data, 'notes', 1000) &&
+          (!('openingBalance' in data) || isValidCurrencyAmount(data.openingBalance)) &&
+          data.isActive is bool &&
+          isTsOrIso(data.createdAt) &&
+          isTsOrIso(data.updatedAt);
+      }
+
+      function canReadSuppliers(u, data, checkDataOrgSub, isGet) {
+        let orgSubId = checkDataOrgSub ? data.orgId : u.orgId;
+        return u.isActive == true &&
+          u.orgId == data.orgId &&
+          hasActiveOrgSubscription(orgSubId) && (
+            u.role == 'manager' ||
+            (
+              u.role == 'branch_manager' &&
+              branchManagerHasDefaultPermission(u, 'canViewSuppliers') &&
+              (!isGet || data.isActive == true)
+            ) ||
+            (
+              u.role == 'supervisor' && (
+                userHasPermission(u, 'canManageSuppliers') ||
+                userHasPermission(u, 'canViewSuppliers')
+              )
+            )
+          );
+      }
+
+      function canCreateSupplier(supplierId, data) {
+        let u = getUserData();
+        return u.isActive == true &&
+          isValidId(data.orgId) &&
+          u.orgId == data.orgId &&
+          hasActiveOrgSubscription(data.orgId) &&
+          data.id == supplierId &&
+          data.createdBy == request.auth.uid &&
+          hasValidSupplierFields(data) &&
+          canCreateSupplierRole(u) &&
+          (u.role != 'branch_manager' || data.isActive == true);
+      }
+
+      function canUpdateSupplier(nextData, prevData) {
+        let u = getUserData();
+        return u.isActive == true &&
+          u.orgId == prevData.orgId &&
+          u.role == 'manager' &&
+          hasActiveOrgSubscription(prevData.orgId) &&
+          nextData.id == prevData.id &&
+          nextData.orgId == prevData.orgId &&
+          nextData.createdBy == prevData.createdBy &&
+          nextData.createdAt == prevData.createdAt &&
+          nextData.diff(prevData).affectedKeys().hasOnly([
+            'name', 'contactPerson', 'companyName', 'taxNumber',
+            'phone', 'email', 'address', 'notes', 'openingBalance',
+            'isActive', 'updatedAt'
+          ]) &&
+          hasValidSupplierFields(nextData);
+      }
+
+      allow get: if isAuthId(supplierId) &&
+        hasValidUserDoc() &&
+        canReadSuppliers(getUserData(), existing(), true, true);
+
+      allow list: if isSignedIn() &&
+        hasValidUserDoc() &&
+        canReadSuppliers(getUserData(), existing(), false, false);
+
+      allow create: if isAuthId(supplierId) &&
+        hasValidUserDoc() &&
+        canCreateSupplier(supplierId, incoming());
+
+      allow update: if isAuthId(supplierId) &&
+        hasValidUserDoc() &&
+        canUpdateSupplier(incoming(), existing());
+
+      allow delete: if isAuthId(supplierId) &&
+        isOrgManager(existing().orgId) &&
+        hasActiveOrgSubscription(existing().orgId);
+    }
+
+    // Purchases Collection (Phase 4.4 Security Hardened: explicit item/attachment validation up to proven 1,000-expr safe limits, exact Halala VAT & amount==subtotalAmount)
+    match /purchases/{purchaseId} {
+      function isOkItem(it, amtH) {
+        return it is map &&
+          it.size() == 5 &&
+          it.id is string && it.id.trim().size() >= 1 && it.id.size() <= 128 &&
+          it.name is string && it.name.trim().size() >= 1 && it.name.size() <= 200 &&
+          it.quantity is number && it.quantity > 0 &&
+          it.unitPrice is number && it.unitPrice >= 0 &&
+          math.abs(it.unitPrice * 100 - math.round(it.unitPrice * 100)) < 0.001 &&
+          it.total is number && it.total >= 0 &&
+          math.abs(it.total * 100 - math.round(it.quantity * it.unitPrice * 100.0)) < 0.001 &&
+          math.round(it.total * 100) == amtH;
+      }
+
+      function isOkAtt(aid, pOrg, pBr, pId) {
+        let a = getAfter(/databases/$(database)/documents/attachments/$(aid)).data;
+        return isValidId(aid) &&
+          a.orgId == pOrg &&
+          a.branchId == pBr &&
+          a.purchaseId == pId;
+      }
+
+      function isValidVatRateCalc(vr, amtH, discH, vat) {
+        let vrH = math.round(vr * 100);
+        return vr is number && vr >= 0 && vr <= 100 &&
+          math.abs(vr * 100 - vrH) < 0.001 &&
+          math.abs(vat * 100 - math.floor(((amtH - discH) * vrH + 5000) / 10000)) < 0.001;
+      }
+
+      function hasValidPurchaseAmountsAndItems(data) {
+        let amt = data.amount;
+        let amtH = math.round(amt * 100);
+        let disc = data.get('discountAmount', 0);
+        let discH = math.round(disc * 100);
+        let vat = data.get('vatAmount', 0);
+        let vatH = math.round(vat * 100);
+        return amt is number && amt >= 0 && amt <= 1000000000000 &&
+          math.abs(amt * 100 - amtH) < 0.001 &&
+          data.get('subtotalAmount', amt) == amt &&
+          disc is number && disc >= 0 && disc <= amt &&
+          math.abs(disc * 100 - discH) < 0.001 &&
+          vat is number && (
+            'vatRate' in data
+              ? isValidVatRateCalc(data.vatRate, amtH, discH, vat)
+              : (vat >= 0 && vat <= 1000000000000 && math.abs(vat * 100 - vatH) < 0.001)
+          ) &&
+          data.totalAmount is number && data.totalAmount <= 1000000000000 &&
+          math.abs(data.totalAmount * 100 - (amtH - discH + vatH)) < 0.001 &&
+          (!('items' in data) || (
+            data.items is list &&
+            data.items.size() <= 1 && (
+              data.items.size() == 0 ||
+              isOkItem(data.items[0], amtH)
+            )
+          ));
+      }
+
+      function hasValidPurchaseFields(data) {
+        return data.keys().hasOnly([
+            'id', 'orgId', 'branchId', 'branchName', 'supplierId', 'supplierName',
+            'taxNumber', 'invoiceNumber', 'date', 'items',
+            'amount', 'subtotalAmount', 'discountAmount', 'vatRate', 'vatAmount', 'totalAmount',
+            'paymentMethod', 'notes', 'attachmentIds',
+            'createdBy', 'createdByName', 'createdByRole', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidCalendarDate(data.date) &&
+          data.paymentMethod in ['cash', 'card', 'transfer', 'credit'] &&
+          (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 120)) &&
+          (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 120)) &&
+          (!('taxNumber' in data) || (data.taxNumber is string && data.taxNumber.size() <= 40)) &&
+          (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 80)) &&
+          (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+          (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120)) &&
+          (data.createdAt is timestamp || isValidIsoTimestamp(data.createdAt)) &&
+          (data.updatedAt == data.createdAt || data.updatedAt is timestamp || isValidIsoTimestamp(data.updatedAt)) &&
+          hasValidPurchaseAmountsAndItems(data) &&
+          (!('attachmentIds' in data) || (
+            data.attachmentIds is list &&
+            data.attachmentIds.size() <= 1 && (
+              data.attachmentIds.size() == 0 ||
+              isOkAtt(data.attachmentIds[0], data.orgId, data.branchId, data.id)
+            )
+          ));
+      }
+
+      function canReadPurchase(u, data, checkDataOrgSub) {
+        let orgSubId = checkDataOrgSub ? data.orgId : u.orgId;
+        return u.isActive == true &&
+          u.orgId == data.orgId &&
+          hasActiveOrgSubscription(orgSubId) &&
+          canReadPurchaseRole(u, data.branchId);
+      }
+
+      function canCreatePurchaseDoc(pId) {
+        let data = request.resource.data;
+        let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        return data.id == pId &&
+          data.createdBy == request.auth.uid &&
+          u.isActive == true &&
+          data.orgId is string && data.orgId.size() > 0 &&
+          u.orgId == data.orgId &&
+          isValidId(data.branchId) &&
+          isValidId(data.supplierId) &&
+          data.createdByRole == u.role &&
+          canManagePurchasesRole(u, data.branchId) &&
+          isOrgSubActiveFast(data.orgId) &&
+          get(/databases/$(database)/documents/branches/$(data.branchId)).data.orgId == data.orgId &&
+          supplierDocIsActiveInOrg(data.supplierId, data.orgId) &&
+          hasValidPurchaseFields(data);
+      }
+
+      function canUpdatePurchaseDoc() {
+        let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        let nextData = request.resource.data;
+        let prevData = resource.data;
+        return u.isActive == true &&
+          u.orgId == prevData.orgId &&
+          u.role == 'manager' &&
+          isOrgSubActiveFast(prevData.orgId) &&
+          nextData.id == prevData.id &&
+          nextData.orgId == prevData.orgId &&
+          nextData.branchId == prevData.branchId &&
+          nextData.createdBy == prevData.createdBy &&
+          nextData.createdByRole == prevData.createdByRole &&
+          nextData.createdAt == prevData.createdAt &&
+          nextData.diff(prevData).affectedKeys().hasOnly([
+            'supplierId', 'supplierName', 'branchName', 'taxNumber', 'invoiceNumber',
+            'date', 'items', 'amount', 'subtotalAmount', 'discountAmount',
+            'vatRate', 'vatAmount', 'totalAmount', 'paymentMethod',
+            'notes', 'attachmentIds', 'updatedAt'
+          ]) &&
+          isValidId(nextData.supplierId) &&
+          (
+            nextData.supplierId == prevData.supplierId
+              ? get(/databases/$(database)/documents/suppliers/$(nextData.supplierId)).data.orgId == prevData.orgId
+              : supplierDocIsActiveInOrg(nextData.supplierId, prevData.orgId)
+          ) &&
+          hasValidPurchaseFields(nextData);
+      }
+
+      allow get: if isSignedIn() && isValidId(purchaseId) && (
+        (hasValidUserDoc() && canReadPurchase(getUserData(), existing(), true)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow list: if isSignedIn() && (
+        (hasValidUserDoc() && canReadPurchase(getUserData(), existing(), false)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow create: if isSignedIn() && isValidId(purchaseId) &&
+        canCreatePurchaseDoc(purchaseId);
+
+      allow update: if isSignedIn() && isValidId(purchaseId) &&
+        canUpdatePurchaseDoc();
+
+      allow delete: if isSuperAdmin() &&
+        isValidId(purchaseId) &&
+        isBranchEligibleForDbPurge(existing().branchId);
+
+      // Subcollection for multi-line purchase invoice items (up to 100 items: item_0 .. item_99)
+      match /items/{itemId} {
+        function hasValidPurchaseSubItem(pId, iId, data) {
+          return data.size() == 11 &&
+            data.keys().hasOnly([
+              'id', 'purchaseId', 'orgId', 'branchId', 'lineIndex',
+              'name', 'quantity', 'unitPrice', 'total', 'createdBy', 'createdAt'
+            ]) &&
+            data.id == iId &&
+            data.purchaseId == pId &&
+            isValidId(data.orgId) &&
+            isValidId(data.branchId) &&
+            data.lineIndex is int &&
+            data.lineIndex >= 0 &&
+            data.lineIndex < 100 &&
+            iId == ('item_' + string(data.lineIndex)) &&
+            reqTrimStr(data.name, 1, 200) &&
+            data.quantity is number && data.quantity > 0 && data.quantity <= 1000000000 &&
+            data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000000 &&
+            isH2(data.unitPrice) &&
+            data.total is number && data.total >= 0 && data.total <= 1000000000000 &&
+            math.abs(data.total * 100 - math.round(data.quantity * data.unitPrice * 100.0)) < 0.001 &&
+            data.createdBy == request.auth.uid &&
+            isTsOrIso(data.createdAt);
+        }
+
+        function canCreatePurchaseSubItemDoc(pId, iId) {
+          let data = incoming();
+          let u = getUserData();
+          let pAfter = dAfter('purchases', pId);
+          return hasValidPurchaseSubItem(pId, iId, data) &&
+            u.isActive == true &&
+            u.orgId == data.orgId &&
+            canManagePurchasesRole(u, data.branchId) &&
+            isOrgSubActiveFast(data.orgId) &&
+            pAfter.orgId == data.orgId &&
+            pAfter.branchId == data.branchId &&
+            pAfter.createdBy == request.auth.uid &&
+            pAfter.createdByRole == u.role;
+        }
+
+        allow get: if isSignedIn() && isValidId(purchaseId) && isValidId(itemId) && (
+          (hasValidUserDoc() && canReadPurchase(getUserData(), existing(), true)) ||
+          (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+        );
+
+        allow list: if isSignedIn() && isValidId(purchaseId) &&
+          dExists('purchases', purchaseId) && (
+            (hasValidUserDoc() && canReadPurchase(getUserData(), dGet('purchases', purchaseId), true)) ||
+            (isSuperAdmin() && isBranchGraceExpiredForInspection(dGet('purchases', purchaseId).branchId))
+          );
+
+        allow create: if isSignedIn() && isValidId(purchaseId) && isValidId(itemId) &&
+          canCreatePurchaseSubItemDoc(purchaseId, itemId);
+
+        allow update: if false;
+
+        allow delete: if isSuperAdmin() &&
+          isValidId(purchaseId) &&
+          isValidId(itemId) &&
+          isBranchEligibleForDbPurge(existing().branchId);
+      }
+    }
+
+    // Attachments Collection (Phase 4.4: Supports closingId & purchaseId attachments, URL allowlist, mandatory purchaseId existence, anti-Base64 guard, least privilege)
+    match /attachments/{attachmentId} {
+      function purchaseRefMatchesOrgBranch(purchaseId, orgId, branchId) {
+        let pAfter = dAfter('purchases', purchaseId);
+        return pAfter.orgId == orgId && pAfter.branchId == branchId;
+      }
+
+      function isAllowedAttachmentUrl(url, maxLen) {
+        return url is string &&
+          url.size() <= maxLen && (
+            url == '' ||
+            url.matches('^https://(drive\\.google\\.com|docs\\.google\\.com|firebasestorage\\.googleapis\\.com|storage\\.googleapis\\.com)/.*$')
+          );
+      }
+
+      function hasValidAttachmentPayload(attachmentId, data) {
+        let req = ['id', 'orgId', 'branchId', 'fileName', 'uploadedBy'];
+        return data.keys().hasAll(req) &&
+          data.keys().hasOnly(req.concat([
+            'closingId', 'purchaseId', 'fileSize', 'mimeType', 'fileUrl',
+            'driveFileId', 'driveWebViewLink', 'uploadedByName', 'uploadedAt', 'createdAt'
+          ])) &&
+          data.id == attachmentId &&
+          data.uploadedBy == request.auth.uid &&
+          reqTrimStr(data.fileName, 1, 255) &&
+          optNum(data, 'fileSize', 0, 52428800) &&
+          optStr(data, 'mimeType', 100) &&
+          (!('fileUrl' in data) || isAllowedAttachmentUrl(data.fileUrl, 1024)) &&
+          (!('driveFileId' in data) || isValidDriveId(data.driveFileId)) &&
+          (!('driveWebViewLink' in data) || isAllowedAttachmentUrl(data.driveWebViewLink, 512)) &&
+          optStr(data, 'uploadedByName', 120) &&
+          (!('uploadedAt' in data) || isTsOrIso(data.uploadedAt)) &&
+          (!('createdAt' in data) || isTsOrIso(data.createdAt)) &&
+          (!('closingId' in data) || isValidId(data.closingId)) &&
+          (!('purchaseId' in data) || (isValidId(data.purchaseId) && !('closingId' in data)));
+      }
+
+      function canReadAttachment(u, data, checkDataOrgSub) {
+        let orgSubId = checkDataOrgSub ? data.orgId : u.orgId;
+        return u.isActive == true &&
+          u.orgId == data.orgId &&
+          hasActiveOrgSubscription(orgSubId) && (
+            'purchaseId' in data
+              ? canReadPurchaseRole(u, data.branchId)
+              : (
+                u.role == 'manager' ||
+                (u.role == 'supervisor' && (userHasPermission(u, 'canViewAllClosings') || userHasPermission(u, 'canApproveClosings'))) ||
+                data.uploadedBy == request.auth.uid
+              )
+          );
+      }
+
+      function canCreateAttachmentDoc(attachmentId) {
+        let data = incoming();
+        let u = getUserData();
+        return hasValidAttachmentPayload(attachmentId, data) &&
+          u.isActive == true &&
+          isValidId(data.orgId) &&
+          u.orgId == data.orgId &&
+          hasActiveOrgSubscriptionDirect(data.orgId) &&
+          isBranchInOrgDirect(data.branchId, data.orgId) && (
+            'purchaseId' in data ? (
+              canManagePurchasesRole(u, data.branchId) &&
+              purchaseRefMatchesOrgBranch(data.purchaseId, data.orgId, data.branchId)
+            ) : (
+              u.role == 'manager' ||
+              (u.role == 'supervisor' && userHasPermission(u, 'canCreateClosing')) ||
+              (u.role in ['branch_manager', 'employee'] && userHasSingleAssignedBranch(u, data.branchId))
+            )
+          );
+      }
+
+      allow get: if isAuthId(attachmentId) && (
+        (hasValidUserDoc() && canReadAttachment(getUserData(), existing(), true)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow list: if isSignedIn() && (
+        (hasValidUserDoc() && canReadAttachment(getUserData(), existing(), false)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow create: if isAuthId(attachmentId) &&
+        canCreateAttachmentDoc(attachmentId);
+
+      // Attachments are strictly immutable once uploaded
+      allow update: if false;
+
+      allow delete: if isAuthId(attachmentId) && (
+        (
+          hasActiveOrgSubscription(existing().orgId) && (
+            isOrgManager(existing().orgId) ||
+            (isOrgMember(existing().orgId) && existing().uploadedBy == request.auth.uid)
+          )
+        ) ||
+        (isSuperAdmin() && isBranchEligibleForDbPurge(existing().branchId))
+      );
+    }
+
+    function canCreateMemberClosingAudit(u, data) {
+      let cBefore = dGet('closings', data.targetId);
+      let cAfter = dAfter('closings', data.targetId);
+      return (
+        (u.role == 'manager' || (u.role == 'supervisor' && userHasPermission(u, 'canApproveClosings'))) &&
+        data.action in ['CLOSING_APPROVED', 'CLOSING_REJECTED_FOR_REVISION'] &&
+        cBefore.status == 'pending_review' &&
+        cAfter.status == (data.action == 'CLOSING_APPROVED' ? 'approved' : 'rejected') &&
+        cAfter.reviewedBy == request.auth.uid &&
+        cAfter.orgId == u.orgId
+      ) || (
+        u.role == 'manager' &&
+        data.action == 'CLOSING_ADMIN_CORRECTED' &&
+        dExists('closings', data.targetId) &&
+        cBefore.status == 'approved' &&
+        cAfter.status == 'approved' &&
+        cAfter.correctedBy == request.auth.uid &&
+        cAfter.orgId == u.orgId &&
+        data.previousValues is map &&
+        data.newValues is map
+      );
+    }
+
+    function canCreateMemberEmployeeAudit(u, data) {
+      let eBefore = dGet('users', data.targetId);
+      let eAfter = dAfter('users', data.targetId);
+      return u.role == 'manager' && (
+        (
+          data.action == 'EMPLOYEE_PROVISIONED' &&
+          !dExists('users', data.targetId) &&
+          dExistsAfter('users', data.targetId) &&
+          eAfter.orgId == u.orgId &&
+          isStaffRole(eAfter.role)
+        ) || (
+          data.action in ['EMPLOYEE_ACTIVATED', 'EMPLOYEE_DISABLED'] &&
+          eBefore.isActive == (data.action == 'EMPLOYEE_DISABLED') &&
+          eAfter.isActive == (data.action == 'EMPLOYEE_ACTIVATED') &&
+          eAfter.orgId == u.orgId
+        ) || (
+          dExists('users', data.targetId) &&
+          eBefore.orgId == u.orgId &&
+          isStaffRole(eBefore.role) &&
+          eAfter.orgId == u.orgId && (
+            (data.action == 'EMPLOYEE_BRANCH_CHANGED' && isStaffRole(eAfter.role) && eAfter.branchId != eBefore.get('branchId', '') && isBranchInOrg(eAfter.branchId, u.orgId)) ||
+            (data.action in ['EMPLOYEE_ROLE_PERMISSIONS_UPDATED', 'EMPLOYEE_UPDATED', 'EMPLOYEE_PASSWORD_RESET_SENT'] && isStaffRole(eAfter.role)) ||
+            (data.action == 'EMPLOYEE_ARCHIVED' && eAfter.isActive == false && eAfter.isArchived == true)
+          )
+        )
+      );
+    }
+
+    function canCreateMemberSupplierOrPurchaseAudit(logId, u, data) {
+      return data.targetType == 'supplier' ? (
+        (
+          data.action == 'SUPPLIER_CREATED' &&
+          logId == expectedSupplierCreatedAuditLogId(data.targetId) &&
+          data.get('id', '') == logId &&
+          canCreateSupplierRole(u) &&
+          isSupplierCreatedInBatchByActor(data.targetId, u.orgId)
+        ) || (
+          u.role == 'manager' &&
+          data.action in ['SUPPLIER_UPDATED', 'SUPPLIER_STATUS_TOGGLED'] &&
+          dExistsAfter('suppliers', data.targetId) &&
+          dAfter('suppliers', data.targetId).orgId == u.orgId
+        ) || (
+          u.role == 'manager' &&
+          data.action == 'SUPPLIER_DELETED' &&
+          dExists('suppliers', data.targetId) &&
+          dGet('suppliers', data.targetId).orgId == u.orgId &&
+          !dExistsAfter('suppliers', data.targetId)
+        )
+      ) : (
+        data.targetType == 'purchase' &&
+        u.role == 'manager' &&
+        data.action == 'PURCHASE_UPDATED' &&
+        dExistsAfter('purchases', data.targetId) &&
+        dAfter('purchases', data.targetId).orgId == u.orgId
+      );
+    }
+
+    function canCreateMemberAuditLog(logId, data) {
+      let u = getUserData();
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        data.actorRole == u.role && (
+          data.targetType == 'closing' ? canCreateMemberClosingAudit(u, data) :
+          data.targetType == 'employee' ? canCreateMemberEmployeeAudit(u, data) :
+          canCreateMemberSupplierOrPurchaseAudit(logId, u, data)
+        );
+    }
+
+    // Direct audit log validator exclusively for closing draft/submission writes
+    function matchesClosingSubmissionAuditTarget(u, data) {
+      let cAfter = dAfter('closings', data.targetId);
+      return cAfter.employeeId == request.auth.uid &&
+        cAfter.orgId == data.orgId &&
+        cAfter.status == (data.action == 'CLOSING_DRAFT_SAVED' ? 'draft' : 'pending_review') &&
+        canCreateClosingForBranch(u, cAfter.branchId);
+    }
+
+    function canCreateClosingSubmissionAuditLog(data) {
+      let u = getUserData();
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        data.actorRole == u.role &&
+        isOrgRole(u.role) &&
+        hasActiveOrgSubscriptionDirect(data.orgId) &&
+        matchesClosingSubmissionAuditTarget(u, data);
+    }
+
+    // Direct audit log validator exclusively for PURCHASE_CREATED writes
+    function matchesPurchaseCreatedAuditTarget(u, data) {
+      let pAfter = dAfter('purchases', data.targetId);
+      return pAfter.orgId == u.orgId &&
+        pAfter.createdBy == request.auth.uid &&
+        pAfter.createdByRole == u.role &&
+        (u.role != 'branch_manager' || userHasSingleAssignedBranch(u, pAfter.branchId));
+    }
+
+    function canCreatePurchaseAuditLog(data) {
+      let u = getUserData();
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        data.actorRole == u.role && (
+          u.role == 'manager' ||
+          (u.role == 'supervisor' && userHasPermission(u, 'canManagePurchases')) ||
+          (u.role == 'branch_manager' && branchManagerHasDefaultPermission(u, 'canManagePurchases'))
+        ) &&
+        hasActiveOrgSubscriptionDirect(data.orgId) &&
+        matchesPurchaseCreatedAuditTarget(u, data);
+    }
+
+    function canCreateOrgEstablishedAuditLog(d) {
+      let uAfter = dAfter('users', request.auth.uid);
+      return d.action == 'ORGANIZATION_ESTABLISHED' &&
+        d.actorRole == 'manager' &&
+        d.targetType == 'organization' &&
+        d.targetId == d.orgId &&
+        isClaimingValidManagerInvite(d.orgId) &&
+        dAfter('organizations', d.orgId).ownerId == request.auth.uid &&
+        dExistsAfter('users', request.auth.uid) &&
+        uAfter.orgId == d.orgId &&
+        uAfter.role == 'manager';
+    }
+
+    function canCreateAuditLogDoc(logId, d) {
+      return d.actorId == request.auth.uid &&
+        reqStr(d.actorName, 2, 100) &&
+        reqStr(d.details, 5, 1000) &&
+        d.targetType in ['closing', 'branch', 'employee', 'organization', 'supplier', 'purchase'] &&
+        d.targetId is string && isValidId(d.targetId) && (
+          d.targetType == 'closing' && d.action in ['CLOSING_SUBMITTED_FOR_REVIEW', 'CLOSING_DRAFT_SAVED'] ? (
+            canCreateClosingSubmissionAuditLog(d)
+          ) : d.targetType == 'purchase' && d.action == 'PURCHASE_CREATED' ? (
+            canCreatePurchaseAuditLog(d)
+          ) : (
+            hasActiveOrgSubscription(d.orgId) && (
+              canCreateOrgEstablishedAuditLog(d) ||
+              (hasValidUserDoc() && canCreateMemberAuditLog(logId, d))
+            )
+          )
+        );
+    }
+
+    // Audit Logs Collection (Anti-Forgery & Completely Immutable)
+    match /auditLogs/{logId} {
+      allow get: if isAuthId(logId) &&
+        isOrgManager(existing().orgId) &&
+        hasActiveOrgSubscription(existing().orgId);
+
+      allow list: if isSignedIn() && hasValidUserDoc() &&
+        isOrgManager(existing().orgId) &&
+        hasActiveOrgSubscription(getUserData().orgId);
+
+      allow create: if isAuthId(logId) &&
+        canCreateAuditLogDoc(logId, incoming());
+
+      // STRICT IMMUTABILITY: No one can ever edit or delete an audit log
+      allow update, delete: if false;
+    }
+
+    function hasValidClosingArchiveCreateBase(closingId, nextData) {
+      return nextData.keys().hasAll(['closingId', 'orgId', 'branchId', 'yearMonth', 'archiveStatus', 'updatedAt']) &&
+        nextData.closingId == closingId &&
+        isValidId(nextData.orgId) &&
+        isValidId(nextData.branchId) &&
+        isValidYearMonth(nextData.yearMonth) &&
+        isValidIsoTimestamp(nextData.updatedAt);
+    }
+
+    function hasValidClosingArchiveUpdateBase(closingId, nextData, prevData) {
+      return hasValidClosingArchiveCreateBase(closingId, nextData) &&
+        nextData.closingId == prevData.closingId &&
+        nextData.orgId == prevData.orgId &&
+        nextData.branchId == prevData.branchId &&
+        nextData.yearMonth == prevData.yearMonth;
+    }
+
+    // Closing Archives Index Collection
+    match /closingArchives/{closingId} {
+      allow get: if isAuthId(closingId) && (
+        (hasValidUserDoc() && canReadClosingArchive(existing(), true)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow list: if isSignedIn() && (
+        (hasValidUserDoc() && canReadClosingArchive(existing(), false)) ||
+        (isSuperAdmin() && isBranchGraceExpiredForInspection(existing().branchId))
+      );
+
+      allow create: if isAuthId(closingId) &&
+        hasValidClosingArchiveCreateBase(closingId, incoming()) &&
+        canCreateClosingArchive(closingId, incoming());
+
+      allow update: if isAuthId(closingId) &&
+        hasValidClosingArchiveUpdateBase(closingId, incoming(), existing()) &&
+        canUpdateClosingArchive(closingId, incoming(), existing());
+
+      allow delete: if isSuperAdmin() &&
+        isValidId(closingId) &&
+        isBranchEligibleForDbPurge(existing().branchId) && (
+          !dExists('closings', closingId) ||
+          existing().archiveStatus == 'archived'
+        );
+    }
+
+    function canSuperAdminCreatePlatformAuditLog(logId, d) {
+      let req = ['id', 'actorEmail', 'actorUid', 'action', 'targetType', 'targetId', 'details', 'timestamp'];
+      let hasOrg = 'orgId' in d && isValidId(d.orgId);
+      let hasOrgTarget = hasOrg && isValidId(d.targetId);
+      let isOrgTarget = hasOrg && d.targetId == d.orgId;
+      return d.keys().hasAll(req) &&
+        d.keys().hasOnly(req.concat(['orgId', 'metadata'])) &&
+        d.id == logId &&
+        d.actorUid == request.auth.uid &&
+        isAuthEmailStr(d.actorEmail) &&
+        reqStr(d.action, 3, 80) &&
+        d.targetType in ['organization', 'branch', 'invite', 'billing', 'member'] &&
+        reqStr(d.targetId, 1, 254) &&
+        (!('orgId' in d) || isValidId(d.orgId)) &&
+        reqStr(d.details, 5, 1000) &&
+        (!('metadata' in d) || d.metadata is map) &&
+        isValidIsoTimestamp(d.timestamp) && (
+          d.action in ['ORG_BILLING_EXEMPTION_GRANTED', 'ORG_BILLING_EXEMPTION_REVOKED', 'ORG_LEGACY_UNRESTRICTED_GRANTED', 'ORG_LEGACY_UNRESTRICTED_REVOKED'] ? (
+            isOrgTarget && d.targetType in ['organization', 'billing'] &&
+            hasValidOrgExemptionTransitionForAudit(logId, d.orgId, d.action)
+          ) : d.action in ['BRANCH_BILLING_EXEMPTION_GRANTED', 'BRANCH_BILLING_EXEMPTION_REVOKED'] ? (
+            hasOrgTarget && d.targetType == 'branch' &&
+            hasValidBranchExemptionTransitionForAudit(logId, d.targetId, d.orgId, d.action)
+          ) : d.action == 'ORG_BRANCHES_BULK_EXEMPTION_GRANTED' ? (
+            isOrgTarget && d.targetType in ['organization', 'branch'] &&
+            hasValidBulkBranchesExemptionForAudit(logId, d.orgId, d)
+          ) : d.action in ['MEMBER_CREATED', 'MEMBER_UPDATED', 'MEMBER_ROLE_CHANGED', 'MEMBER_BRANCH_CHANGED', 'MEMBER_ARCHIVED', 'MEMBER_REACTIVATED'] ? (
+            hasOrgTarget && d.targetType == 'member' &&
+            hasValidMemberTransitionForAudit(logId, d.targetId, d.orgId, d.action)
+          ) : d.action in ['MEMBER_ORG_MEMBERSHIP_RELEASED', 'MEMBER_ORG_MEMBERSHIP_ASSIGNED'] ? (
+            hasOrgTarget && d.targetType == 'member' &&
+            hasValidMemberReleaseOrAssignForAudit(logId, d)
+          ) : true
+        );
+    }
+
+    // Platform Audit Logs Collection (Exclusive to verified Super Admin amoal2030@gmail.com & strictly immutable)
+    match /platformAuditLogs/{logId} {
+      allow get, list: if isSuperAdmin();
+
+      allow create: if isSuperAdmin() &&
+        isValidId(logId) &&
+        canSuperAdminCreatePlatformAuditLog(logId, incoming());
+
+      allow update, delete: if false;
+    }
+
+    // Member Organization History Collection (Phase C.1 — Exclusive to verified Super Admin amoal2030@gmail.com & strictly immutable)
+    match /memberOrgHistory/{historyId} {
+      allow get, list: if isSuperAdmin();
+
+      allow create: if isSuperAdmin() &&
+        isValidId(historyId) &&
+        canSuperAdminCreateMemberOrgHistory(historyId, incoming());
+
+      allow update, delete: if false;
+    }
+
+    // Notifications Collection Helpers (Phase 4.6 — Role-Scoped, Anti-Spoofing & Tenant-Isolated)
+    function hasValidNotificationShape(notificationId, data) {
+      return data.keys().hasOnly([
+          'id', 'dedupKey', 'category', 'type', 'severity', 'audienceScope',
+          'orgId', 'relatedOrgId', 'branchId', 'branchName', 'recipientUid',
+          'requiredPermission', 'secondaryPermission', 'feedKeys',
+          'actorUid', 'actorName', 'actorRole', 'title', 'body',
+          'targetType', 'targetId', 'navTarget', 'readBy', 'isRead', 'readAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.get('id', '') == notificationId &&
+        reqStr(data.get('dedupKey', ''), 3, 200) &&
+        data.get('category', '') in ['employees', 'closings', 'schedule_requests', 'purchases_suppliers', 'org_branches', 'security_admin'] &&
+        reqStr(data.get('type', ''), 3, 80) &&
+        data.get('severity', '') in ['info', 'success', 'warning', 'critical'] &&
+        data.get('audienceScope', '') in ['user', 'org_manager', 'org_supervisor_permission', 'branch_manager', 'super_admin'] &&
+        data.get('actorUid', '') == request.auth.uid &&
+        reqStr1(data.get('actorName', ''), 120, data.get('title', ''), 160, data.get('body', ''), 1000) &&
+        optStr(data, 'branchName', 120) &&
+        (!('targetType' in data) || data.targetType in ['employee', 'closing', 'schedule_request', 'purchase', 'supplier', 'branch', 'organization', 'drive', 'security']) &&
+        optStr(data, 'targetId', 254) &&
+        (!('navTarget' in data) || data.navTarget is map) &&
+        data.get('readBy', null) == {} &&
+        data.get('isRead', false) == false &&
+        !('readAt' in data) &&
+        isValidIsoTimestamp(data.get('createdAt', '')) &&
+        (data.get('updatedAt', '') == data.get('createdAt', '') || isValidIsoTimestamp(data.get('updatedAt', '')));
+    }
+
+    function isAllowedNotificationPerm(perm) {
+      return perm in [
+        'canApproveClosings', 'canViewAllClosings', 'canManagePurchases',
+        'canManageSuppliers', 'canViewSuppliers', 'canViewFinancialReports'
+      ];
+    }
+
+    function userBelongsToOrgAfter(targetUid, orgId) {
+      return (dExists('users', targetUid) && dGet('users', targetUid).orgId == orgId) ||
+        (dExistsAfter('users', targetUid) && dAfter('users', targetUid).orgId == orgId);
+    }
+
+    function hasValidOrgPermFeeds(data, orgId, branchAllowed) {
+      let feeds = data.feedKeys;
+      let mgrKey = 'org_mgr:' + orgId;
+      let reqKey = 'org_perm:' + orgId + ':' + data.requiredPermission;
+      return feeds is list &&
+        feeds.size() >= 1 &&
+        feeds.size() <= 4 &&
+        'requiredPermission' in data &&
+        isAllowedNotificationPerm(data.requiredPermission) &&
+        (!('secondaryPermission' in data) || isAllowedNotificationPerm(data.secondaryPermission)) &&
+        reqKey in feeds &&
+        feeds.hasOnly([
+          reqKey,
+          ('secondaryPermission' in data ? 'org_perm:' + orgId + ':' + data.secondaryPermission : mgrKey),
+          mgrKey,
+          (branchAllowed ? 'branch_mgr:' + orgId + ':' + data.branchId : mgrKey)
+        ]);
+    }
+
+    function hasValidTenantNotificationFeeds(data) {
+      let orgId = data.orgId;
+      let scope = data.audienceScope;
+      let feeds = data.feedKeys;
+      return feeds is list &&
+        feeds.size() >= 1 &&
+        feeds.size() <= 4 && (
+          scope == 'user' ? (
+            'recipientUid' in data &&
+            isValidId(data.recipientUid) &&
+            feeds == ['user:' + orgId + ':' + data.recipientUid] &&
+            userBelongsToOrgAfter(data.recipientUid, orgId)
+          ) : scope == 'org_manager' ? (
+            feeds == ['org_mgr:' + orgId]
+          ) : scope == 'branch_manager' ? (
+            'branchId' in data &&
+            isBranchInOrg(data.branchId, orgId) && (
+              feeds == ['branch_mgr:' + orgId + ':' + data.branchId] ||
+              feeds == ['branch_mgr:' + orgId + ':' + data.branchId, 'org_mgr:' + orgId]
+            )
+          ) : scope == 'org_supervisor_permission' && hasValidOrgPermFeeds(
+            data, orgId,
+            'branchId' in data && ('branch_mgr:' + orgId + ':' + data.branchId) in feeds && isBranchInOrg(data.branchId, orgId)
+          )
+        );
+    }
+
+    function matchesClosingSubmittedAfter(data, orgId) {
+      let c = dAfter('closings', data.targetId);
+      return c.orgId == orgId &&
+        c.branchId == data.branchId &&
+        c.employeeId == request.auth.uid &&
+        c.status == 'pending_review';
+    }
+
+    function matchesClosingReviewedAfter(data, orgId) {
+      let c = dAfter('closings', data.targetId);
+      return c.orgId == orgId &&
+        c.reviewedBy == request.auth.uid &&
+        c.status == (data.type == 'CLOSING_APPROVED' ? 'approved' : 'rejected') && (
+          data.audienceScope == 'branch_manager'
+            ? ('branchId' in data && data.branchId == c.branchId)
+            : (data.audienceScope == 'user' && 'recipientUid' in data && data.recipientUid == c.employeeId)
+        );
+    }
+
+    function hasClosingReviewedAfter(data, orgId) {
+      return data.get('targetType', '') == 'closing' &&
+        'targetId' in data && isValidId(data.targetId) &&
+        dExistsAfter('closings', data.targetId) &&
+        matchesClosingReviewedAfter(data, orgId);
+    }
+
+    function hasClosingCorrectedAfter(data, orgId) {
+      let c = dAfter('closings', data.targetId);
+      return data.get('targetType', '') == 'closing' &&
+        'targetId' in data && isValidId(data.targetId) &&
+        dExistsAfter('closings', data.targetId) &&
+        c.orgId == orgId &&
+        c.correctedBy == request.auth.uid &&
+        c.status == 'approved';
+    }
+
+    function hasEmployeeTargetAfter(data, orgId) {
+      return data.get('targetType', '') == 'employee' &&
+        'targetId' in data && isValidId(data.targetId) &&
+        dExistsAfter('users', data.targetId) &&
+        dAfter('users', data.targetId).orgId == orgId;
+    }
+
+    function isSecurityAccessDeniedAlert(data) {
+      return data.type == 'SECURITY_ACCESS_DENIED_ALERT' &&
+        data.audienceScope == 'org_manager' &&
+        data.get('targetType', '') == 'security' &&
+        data.get('targetId', '') == request.auth.uid;
+    }
+
+    function canManagerCreateTenantNotification(data, orgId) {
+      let cat = data.category;
+      let t = data.type;
+      let scope = data.audienceScope;
+      return cat == 'closings' ? (
+          (t in ['CLOSING_APPROVED', 'CLOSING_REJECTED'] && scope in ['user', 'branch_manager'] && hasClosingReviewedAfter(data, orgId)) ||
+          (t == 'CLOSING_ADMIN_CORRECTED' && scope in ['user', 'org_manager'] && hasClosingCorrectedAfter(data, orgId))
+        ) : cat == 'employees' ? (
+          t in ['EMPLOYEE_CREATED', 'EMPLOYEE_DISABLED', 'EMPLOYEE_REACTIVATED', 'EMPLOYEE_ARCHIVED', 'EMPLOYEE_BRANCH_CHANGED', 'EMPLOYEE_ROLE_PERMISSIONS_UPDATED'] &&
+          scope in ['org_manager', 'user'] &&
+          hasEmployeeTargetAfter(data, orgId)
+        ) : cat == 'org_branches' ? (
+          t in ['ORG_SUBSCRIPTION_EXPIRING', 'ORG_NO_PAID_BRANCH_WARNING', 'BRANCH_SUSPENDED_GRACE_WARNING', 'BRANCH_GRACE_EXPIRED_WARNING'] &&
+          scope == 'org_manager'
+        ) : cat == 'security_admin' ? (
+          (t in ['SECURITY_DRIVE_HEALTH_FAILED', 'SECURITY_DRIVE_DISCONNECTED'] && scope == 'org_manager') ||
+          isSecurityAccessDeniedAlert(data) ||
+          (t == 'CLOSING_ADMIN_CORRECTED' && scope == 'org_manager' && hasClosingCorrectedAfter(data, orgId)) ||
+          (
+            (
+              (t in ['EMPLOYEE_DISABLED', 'EMPLOYEE_ARCHIVED', 'EMPLOYEE_ROLE_PERMISSIONS_UPDATED'] && scope == 'user') ||
+              (t == 'SECURITY_PASSWORD_RESET_SENT' && scope == 'org_manager')
+            ) && hasEmployeeTargetAfter(data, orgId)
+          )
+        ) : cat == 'schedule_requests' && (
+          t in [
+            'SCHEDULE_DAY_OFF_REQUESTED', 'SCHEDULE_SWAP_REQUESTED', 'SCHEDULE_SWAP_PARTNER_INVITE',
+            'SCHEDULE_REQUEST_APPROVED', 'SCHEDULE_REQUEST_REJECTED', 'SCHEDULE_SWAP_CONFIRMED', 'SCHEDULE_SWAP_DECLINED'
+          ] &&
+          scope in ['branch_manager', 'user'] &&
+          data.get('targetType', '') == 'schedule_request'
+        );
+    }
+
+    function canSupervisorCreateTenantNotification(u, data, orgId) {
+      let cat = data.category;
+      let t = data.type;
+      return cat == 'closings' ? (
+          t in ['CLOSING_APPROVED', 'CLOSING_REJECTED'] && userHasPermission(u, 'canApproveClosings') && data.audienceScope in ['user', 'branch_manager'] && hasClosingReviewedAfter(data, orgId)
+        ) : cat == 'schedule_requests' ? (
+          t in ['SCHEDULE_DAY_OFF_REQUESTED', 'SCHEDULE_SWAP_REQUESTED', 'SCHEDULE_SWAP_PARTNER_INVITE'] &&
+          data.audienceScope in ['branch_manager', 'user'] &&
+          data.get('targetType', '') == 'schedule_request' &&
+          'branchId' in data &&
+          isBranchInOrg(data.branchId, orgId)
+        ) : cat == 'security_admin' && isSecurityAccessDeniedAlert(data);
+    }
+
+    function canBranchStaffCreateTenantNotification(u, data) {
+      let cat = data.category;
+      return cat == 'security_admin' ? isSecurityAccessDeniedAlert(data) : (
+        cat == 'schedule_requests' &&
+        'branchId' in data &&
+        userHasSingleAssignedBranch(u, data.branchId) &&
+        data.type in ['SCHEDULE_DAY_OFF_REQUESTED', 'SCHEDULE_SWAP_REQUESTED', 'SCHEDULE_SWAP_PARTNER_INVITE'] &&
+        data.audienceScope in ['branch_manager', 'user'] &&
+        data.get('targetType', '') == 'schedule_request'
+      );
+    }
+
+    function canActorCreateTenantNotification(data) {
+      let u = getUserData();
+      let orgId = data.get('orgId', '');
+      let actorRole = data.get('actorRole', '');
+      return u.isActive == true &&
+        isValidId(orgId) &&
+        u.orgId == orgId &&
+        isOrgRole(actorRole) &&
+        u.role == actorRole && (
+          actorRole == 'manager' ? canManagerCreateTenantNotification(data, orgId) :
+          actorRole == 'supervisor' ? canSupervisorCreateTenantNotification(u, data, orgId) :
+          canBranchStaffCreateTenantNotification(u, data)
+        ) &&
+        hasActiveOrgSubscription(orgId) &&
+        hasValidTenantNotificationFeeds(data);
+    }
+
+    // Direct closing-submission notification validators (exclusively for CLOSING_SUBMITTED / CLOSING_RESUBMITTED)
+    function hasClosingSubmittedAfterDirect(data, orgId) {
+      return data.get('targetType', '') == 'closing' &&
+        isValidId(data.get('targetId', '')) &&
+        matchesClosingSubmittedAfter(data, orgId);
+    }
+
+    function hasValidClosingSubmitNotificationFeeds(data) {
+      let orgId = data.orgId;
+      return data.audienceScope == 'org_supervisor_permission' &&
+        hasValidOrgPermFeeds(
+          data, orgId,
+          'branchId' in data && data.feedKeys is list && ('branch_mgr:' + orgId + ':' + data.branchId) in data.feedKeys && isBranchInOrgDirect(data.branchId, orgId)
+        );
+    }
+
+    function canActorCreateClosingSubmitNotification(data) {
+      let u = getUserData();
+      let orgId = data.get('orgId', '');
+      let actorRole = data.get('actorRole', '');
+      return u.isActive == true &&
+        isValidId(orgId) &&
+        u.orgId == orgId &&
+        isOrgRole(actorRole) &&
+        u.role == actorRole &&
+        data.audienceScope == 'org_supervisor_permission' && (
+          actorRole == 'manager' ? true :
+          actorRole == 'supervisor' ? (
+            userHasPermission(u, 'canCreateClosing') &&
+            data.get('requiredPermission', '') in ['canApproveClosings', 'canViewAllClosings']
+          ) : (
+            'branchId' in data &&
+            userHasSingleAssignedBranch(u, data.branchId) &&
+            u.get('permissions', {}).get('canCreateClosing', true) == true
+          )
+        ) &&
+        hasActiveOrgSubscriptionDirect(orgId) &&
+        hasClosingSubmittedAfterDirect(data, orgId) &&
+        hasValidClosingSubmitNotificationFeeds(data);
+    }
+
+    // Direct purchase-invoice notification validators (exclusively for PURCHASE_INVOICE_RECORDED / PURCHASE_REVIEW_NEEDED)
+    function canActorCreatePurchaseNotification(data) {
+      let u = getUserData();
+      let orgId = data.get('orgId', '');
+      let actorRole = data.get('actorRole', '');
+      let hasBranchFeed = 'branchId' in data && data.feedKeys is list && ('branch_mgr:' + orgId + ':' + data.branchId) in data.feedKeys;
+      return u.isActive == true &&
+        isValidId(orgId) &&
+        u.orgId == orgId &&
+        actorRole in ['manager', 'supervisor', 'branch_manager'] &&
+        u.role == actorRole &&
+        data.audienceScope == 'org_supervisor_permission' &&
+        data.get('targetType', '') == 'purchase' && (
+          actorRole == 'manager' ? true :
+          actorRole == 'supervisor' ? (
+            userHasPermission(u, 'canManagePurchases') &&
+            'branchId' in data
+          ) : (
+            'branchId' in data &&
+            userHasSingleAssignedBranch(u, data.branchId) &&
+            branchManagerHasDefaultPermission(u, 'canManagePurchases')
+          )
+        ) &&
+        hasActiveOrgSubscriptionDirect(orgId) && (
+          (hasBranchFeed || actorRole == 'supervisor')
+            ? (isBranchInOrgDirect(data.branchId, orgId) && hasValidOrgPermFeeds(data, orgId, hasBranchFeed))
+            : hasValidOrgPermFeeds(data, orgId, false)
+        );
+    }
+
+    // Direct supplier-added notification validators (exclusively for SUPPLIER_ADDED)
+    function hasValidSupplierAddedNotificationFeeds(data, orgId) {
+      let feeds = data.feedKeys;
+      let mgrKey = 'org_mgr:' + orgId;
+      let reqKey = 'org_perm:' + orgId + ':canManageSuppliers';
+      return feeds is list &&
+        feeds.size() >= 1 &&
+        feeds.size() <= 3 &&
+        data.get('requiredPermission', '') == 'canManageSuppliers' &&
+        (!('secondaryPermission' in data) || data.secondaryPermission == 'canViewSuppliers') &&
+        reqKey in feeds &&
+        feeds.hasOnly([
+          reqKey,
+          ('secondaryPermission' in data ? 'org_perm:' + orgId + ':canViewSuppliers' : mgrKey),
+          mgrKey
+        ]);
+    }
+
+    function canActorCreateSupplierAddedNotification(notificationId, data) {
+      let u = getUserData();
+      let orgId = data.get('orgId', '');
+      let actorRole = data.get('actorRole', '');
+      let targetId = data.get('targetId', '');
+      return u.isActive == true &&
+        isValidId(orgId) &&
+        u.orgId == orgId &&
+        actorRole in ['manager', 'supervisor', 'branch_manager'] &&
+        u.role == actorRole &&
+        data.audienceScope == 'org_supervisor_permission' &&
+        data.get('targetType', '') == 'supplier' &&
+        isValidId(targetId) &&
+        notificationId == expectedSupplierAddedNotificationId(targetId) &&
+        data.get('dedupKey', '') == 'supplier_add:' + targetId &&
+        canCreateSupplierRole(u) &&
+        hasActiveOrgSubscriptionDirect(orgId) &&
+        isSupplierCreatedInBatchByActor(targetId, orgId) &&
+        hasValidSupplierAddedNotificationFeeds(data, orgId);
+    }
+
+    function hasPermFeed(u, feeds, perm) {
+      return userHasPermission(u, perm) && ('org_perm:' + u.orgId + ':' + perm) in feeds;
+    }
+
+    function canTenantUserReadNotification(data, checkDataOrgSub) {
+      let u = getUserData();
+      let feeds = data.feedKeys;
+      return u.isActive == true &&
+        u.orgId == data.orgId &&
+        data.audienceScope != 'super_admin' &&
+        hasActiveOrgSubscription(checkDataOrgSub ? data.orgId : u.orgId) && (
+          (data.audienceScope == 'user' && 'recipientUid' in data && data.recipientUid == request.auth.uid) ||
+          (u.role == 'manager' && ('org_mgr:' + u.orgId) in feeds) ||
+          (
+            u.role == 'branch_manager' &&
+            'branchId' in data && data.branchId is string &&
+            userHasSingleAssignedBranch(u, data.branchId) &&
+            ('branch_mgr:' + u.orgId + ':' + data.branchId) in feeds
+          ) ||
+          (
+            u.role == 'supervisor' &&
+            data.audienceScope == 'org_supervisor_permission' && (
+              ('requiredPermission' in data && data.requiredPermission is string && hasPermFeed(u, feeds, data.requiredPermission)) ||
+              ('secondaryPermission' in data && data.secondaryPermission is string && hasPermFeed(u, feeds, data.secondaryPermission))
+            )
+          )
+        );
+    }
+
+    function canReadNotificationDoc(data, checkDataOrgSub) {
+      return (
+        isSuperAdmin() &&
+        data.audienceScope == 'super_admin' &&
+        data.orgId == 'platform' &&
+        'super_admin' in data.feedKeys
+      ) || (
+        hasValidUserDoc() &&
+        canTenantUserReadNotification(data, checkDataOrgSub)
+      );
+    }
+
+    function canListTenantNotificationDoc(data) {
+      let u = getUserData();
+      let feeds = data.feedKeys;
+      return u.isActive == true &&
+        hasActiveOrgSubscription(u.orgId) && (
+          ('user:' + u.orgId + ':' + request.auth.uid) in feeds ||
+          (u.role == 'manager' && ('org_mgr:' + u.orgId) in feeds) ||
+          (
+            u.role == 'branch_manager' &&
+            'branchId' in u && u.branchId is string && u.branchId.size() > 0 &&
+            (!('branchIds' in u) || u.branchIds == null || (u.branchIds is list && (u.branchIds.size() == 0 || (u.branchIds.size() == 1 && u.branchIds[0] == u.branchId)))) &&
+            ('branch_mgr:' + u.orgId + ':' + u.branchId) in feeds
+          ) ||
+          (
+            u.role == 'supervisor' && (
+              hasPermFeed(u, feeds, 'canApproveClosings') ||
+              hasPermFeed(u, feeds, 'canViewAllClosings') ||
+              hasPermFeed(u, feeds, 'canManagePurchases') ||
+              hasPermFeed(u, feeds, 'canManageSuppliers') ||
+              hasPermFeed(u, feeds, 'canViewSuppliers') ||
+              hasPermFeed(u, feeds, 'canViewFinancialReports')
+            )
+          )
+        );
+    }
+
+    function canListNotificationDoc(data) {
+      return (isSuperAdmin() && 'super_admin' in data.feedKeys) ||
+        (hasValidUserDoc() && canListTenantNotificationDoc(data));
+    }
+
+    function canUpdateNotificationDoc(next, prev) {
+      let ch = next.diff(prev).affectedKeys();
+      return canReadNotificationDoc(prev, true) &&
+        next.id == prev.id &&
+        next.orgId == prev.orgId &&
+        next.feedKeys == prev.feedKeys &&
+        next.audienceScope == prev.audienceScope &&
+        ch.hasOnly(['readBy', 'updatedAt', 'isRead', 'readAt']) &&
+        next.readBy is map &&
+        next.readBy.diff(prev.get('readBy', {})).affectedKeys().hasOnly([request.auth.uid]) &&
+        next.readBy[request.auth.uid] is string &&
+        isValidIsoTimestamp(next.readBy[request.auth.uid]) &&
+        isValidIsoTimestamp(next.updatedAt) && (
+          !ch.hasAny(['isRead', 'readAt']) || (
+            prev.audienceScope == 'user' &&
+            'recipientUid' in prev &&
+            prev.recipientUid == request.auth.uid &&
+            next.isRead == true &&
+            (!('readAt' in next) || isValidIsoTimestamp(next.readAt))
+          )
+        );
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) &&
+        canReadNotificationDoc(existing(), true);
+
+      allow list: if isSignedIn() &&
+        canListNotificationDoc(existing());
+
+      function canCreateNotificationDoc(notificationId) {
+        let data = incoming();
+        return hasValidNotificationShape(notificationId, data) && (
+          data.get('audienceScope', '') == 'super_admin' ? (
+            isSuperAdmin() &&
+            data.get('orgId', '') == 'platform' &&
+            data.get('feedKeys', []) == ['super_admin'] &&
+            data.get('actorRole', '') == 'super_admin' &&
+            (!('relatedOrgId' in data) || isValidId(data.relatedOrgId))
+          ) : (
+            data.get('category', '') == 'closings' &&
+            data.get('type', '') in ['CLOSING_SUBMITTED', 'CLOSING_RESUBMITTED'] ? (
+              canActorCreateClosingSubmitNotification(data)
+            ) : data.get('category', '') == 'purchases_suppliers' &&
+            data.get('type', '') in ['PURCHASE_INVOICE_RECORDED', 'PURCHASE_REVIEW_NEEDED'] ? (
+              canActorCreatePurchaseNotification(data)
+            ) : data.get('category', '') == 'purchases_suppliers' &&
+            data.get('type', '') == 'SUPPLIER_ADDED' ? (
+              canActorCreateSupplierAddedNotification(notificationId, data)
+            ) : (
+              hasValidUserDoc() &&
+              canActorCreateTenantNotification(data)
+            )
+          )
+        );
+      }
+
+      allow create: if isSignedIn() && isValidId(notificationId) &&
+        canCreateNotificationDoc(notificationId);
+
+      allow update: if isSignedIn() && isValidId(notificationId) &&
+        canUpdateNotificationDoc(incoming(), existing());
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Workers & Payroll Module (7 Collections — Multi-Tenant Isolated & Audited)
+    // Collections: workers, workerAdvances, workerAdditions, payrollRuns,
+    //              payrollItems, payrollPayments, payrollAuditLogs
+    // =========================================================================
+
+    function isWpOrgManager(targetOrgId) {
+      let u = dGet('users', request.auth.uid);
+      return targetOrgId is string && targetOrgId.size() >= 1 && targetOrgId.size() <= 128 &&
+        u.isActive == true &&
+        u.role == 'manager' &&
+        u.orgId == targetOrgId &&
+        isOrgSubActiveFast(targetOrgId);
+    }
+
+    function isWpOrgManagerForList(docOrgId) {
+      let u = dGet('users', request.auth.uid);
+      return u.isActive == true &&
+        u.role == 'manager' &&
+        u.orgId == docOrgId &&
+        isOrgSubActiveFast(u.orgId);
+    }
+
+    function isWpTs(v) {
+      return v is string && v.size() >= 19 && v.size() <= 40;
+    }
+
+    function okH(a, h) {
+      return a is number && a >= 0 && h is int && h >= 0 && math.abs(a * 100 - h) < 0.001;
+    }
+
+    function okHnn3(a1, h1, a2, h2, a3, h3) {
+      return a1 is number && a1 >= 0 && h1 is int && h1 >= 0 && math.abs(a1 * 100 - h1) < 0.001 &&
+        a2 is number && a2 >= 0 && h2 is int && h2 >= 0 && math.abs(a2 * 100 - h2) < 0.001 &&
+        a3 is number && a3 >= 0 && h3 is int && h3 >= 0 && math.abs(a3 * 100 - h3) < 0.001;
+    }
+
+    function okH3(a1, h1, a2, h2, a3, h3) {
+      return a1 is number && math.abs(a1 * 100 - h1) < 0.001 &&
+        a2 is number && math.abs(a2 * 100 - h2) < 0.001 &&
+        a3 is number && math.abs(a3 * 100 - h3) < 0.001;
+    }
+
+    function okH2(a1, h1, a2, h2) {
+      return a1 is number && math.abs(a1 * 100 - h1) < 0.001 &&
+        a2 is number && math.abs(a2 * 100 - h2) < 0.001;
+    }
+
+    function okHPos(a, h) {
+      return a is number && h is int && h > 0 && h <= 1000000000 && math.abs(a * 100 - h) < 0.001;
+    }
+
+    function isWpManagerSelf() {
+      let u = getUserData();
+      return u.isActive == true &&
+        u.role == 'manager' &&
+        isOrgSubActiveFast(u.orgId);
+    }
+
+    function isWpProof(p, allowDrive) {
+      let base = ['fileName', 'mimeType', 'fileSize', 'clientUploadKey', 'syncStatus', 'lastSyncError'];
+      return p is map &&
+        reqStr(p.fileName, 1, 180) &&
+        reqStr(p.mimeType, 3, 120) &&
+        p.fileSize is int && p.fileSize >= 0 && p.fileSize <= 26214400 &&
+        reqStr(p.clientUploadKey, 3, 180) &&
+        optStr(p, 'lastSyncError', 400) && (
+          allowDrive ? (
+            p.keys().hasOnly(base.concat([
+              'driveFileId', 'driveWebViewLink', 'driveFolderPath', 'uploadedAt', 'uploadedBy',
+              'trashedAt', 'trashedBy', 'trashedByName', 'trashReason'
+            ])) &&
+            p.syncStatus in ['uploaded', 'pending_drive_sync', 'sync_failed', 'trashed'] &&
+            (!('driveFileId' in p) || isValidDriveId(p.driveFileId)) &&
+            (!('driveWebViewLink' in p) || (p.driveWebViewLink is string && p.driveWebViewLink.size() <= 512 && p.driveWebViewLink.matches('^https://(drive\\.google\\.com|docs\\.google\\.com)/.*$'))) &&
+            optStr3(p, 'driveFolderPath', 500, 'trashedByName', 120, 'trashReason', 300) &&
+            (!('uploadedAt' in p) || isWpTs(p.uploadedAt)) &&
+            (!('uploadedBy' in p) || isValidId(p.uploadedBy)) &&
+            (!('trashedAt' in p) || isWpTs(p.trashedAt)) &&
+            (!('trashedBy' in p) || isValidId(p.trashedBy))
+          ) : (
+            p.syncStatus == 'pending_drive_sync' &&
+            p.keys().hasOnly(base)
+          )
+        );
+    }
+
+    function isWpAttachmentIds(ids) {
+      return ids is list &&
+        ids.size() <= 10 &&
+        (ids.size() == 0 || isValidDriveId(ids[0]));
+    }
+
+    function isWpProofUpdate(d) {
+      return (!('attachmentIds' in d) || isWpAttachmentIds(d.attachmentIds)) &&
+        (!('proofAttachment' in d) || d.proofAttachment == null || isWpProof(d.proofAttachment, true));
+    }
+
+    function isWpActiveBranch(branchId, targetOrgId) {
+      let b = dGet('branches', branchId);
+      return b.orgId == targetOrgId &&
+        b.get('isActive', false) == true &&
+        b.get('isDeleted', false) != true &&
+        b.get('status', 'active') != 'purged';
+    }
+
+    function isWpActiveWorkerInBranch(workerId, targetOrgId, targetBranchId) {
+      let w = dGet('workers', workerId);
+      return w.orgId == targetOrgId &&
+        w.status == 'active' &&
+        w.currentBranchId == targetBranchId;
+    }
+
+    function canReadWpTenantDoc(checkDataOrgSub, isWorker) {
+      let u = getUserData();
+      let d = existing();
+      return u.isActive == true &&
+        u.orgId == d.orgId &&
+        isOrgSubActiveFast(checkDataOrgSub ? d.orgId : u.orgId) && (
+          u.role == 'manager' ||
+          (u.role == 'branch_manager' && (!isWorker || d.status == 'active') && userHasSingleAssignedBranch(u, isWorker ? d.currentBranchId : d.branchId))
+        );
+    }
+
+    function hasValidWorkerProfile(d) {
+      return reqStr(d.fullName, 2, 120) &&
+        reqStr(d.employeeNumber, 1, 40) &&
+        optStr(d, 'phone', 30) &&
+        okH(d.monthlySalary, d.monthlySalaryHalalas) &&
+        d.monthlySalaryHalalas <= 1000000000 &&
+        isValidCalendarDate(d.hireDate) &&
+        optStr(d, 'notes', 500);
+    }
+
+    function canCreateWorker(workerId, d) {
+      return isWpOrgManager(d.orgId) &&
+        d.keys().hasOnly([
+          'id', 'orgId', 'fullName', 'employeeNumber', 'phone',
+          'monthlySalary', 'monthlySalaryHalalas', 'currentBranchId', 'currentBranchName',
+          'hireDate', 'status', 'notes', 'branchTransferHistory',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        d.id == workerId &&
+        hasValidWorkerProfile(d) &&
+        isValidId(d.currentBranchId) &&
+        reqStr(d.currentBranchName, 1, 120) &&
+        d.status == 'active' &&
+        (!('branchTransferHistory' in d) || (d.branchTransferHistory is list && d.branchTransferHistory.size() == 0)) &&
+        d.createdBy == request.auth.uid &&
+        optStr(d, 'createdByName', 120) &&
+        isWpTs(d.createdAt) &&
+        isWpTs(d.updatedAt) &&
+        isWpActiveBranch(d.currentBranchId, d.orgId);
+    }
+
+    function canUpdateWorker(d, p) {
+      let ch = d.diff(p).affectedKeys();
+      return isWpOrgManager(p.orgId) &&
+        isWpTs(d.updatedAt) && (
+          (
+            ch.hasOnly(['fullName', 'employeeNumber', 'phone', 'monthlySalary', 'monthlySalaryHalalas', 'hireDate', 'notes', 'updatedAt']) &&
+            hasValidWorkerProfile(d)
+          ) || (
+            ch.hasOnly(['currentBranchId', 'currentBranchName', 'branchTransferHistory', 'updatedAt']) &&
+            isValidId(d.currentBranchId) &&
+            d.currentBranchId != p.currentBranchId &&
+            reqStr(d.currentBranchName, 1, 120) &&
+            d.branchTransferHistory is list &&
+            d.branchTransferHistory.size() <= 100 &&
+            d.branchTransferHistory.size() == p.get('branchTransferHistory', []).size() + 1 &&
+            isWpActiveBranch(d.currentBranchId, p.orgId)
+          ) || (
+            ch.hasOnly(['status', 'statusChangedAt', 'statusReason', 'terminationDate', 'updatedAt']) &&
+            d.status in ['active', 'suspended', 'terminated'] &&
+            isWpTs(d.statusChangedAt) &&
+            optStr(d, 'statusReason', 300) &&
+            (!('terminationDate' in d) || isValidCalendarDate(d.terminationDate))
+          )
+        );
+    }
+
+    // 1. Workers Collection (`workers/{workerId}`)
+    match /workers/{workerId} {
+      allow get: if isAuthId(workerId) &&
+        resource != null &&
+        canReadWpTenantDoc(true, true);
+
+      allow list: if isSignedIn() &&
+        canReadWpTenantDoc(false, true);
+
+      allow create: if isAuthId(workerId) &&
+        canCreateWorker(workerId, incoming());
+
+      allow update: if isAuthId(workerId) &&
+        canUpdateWorker(incoming(), existing());
+
+      // Workers are never hard-deleted to preserve historical financial & audit integrity
+      allow delete: if false;
+    }
+
+    function hasValidAdvanceCore(d) {
+      return okHPos(d.amount, d.amountHalalas) &&
+        isValidCalendarDate(d.date) &&
+        isValidYearMonth(d.yearMonth) &&
+        d.date[0:7] == d.yearMonth &&
+        d.paymentMethod in ['cash', 'bank_transfer'] &&
+        reqStr(d.reason, 2, 300) &&
+        optStr(d, 'notes', 500);
+    }
+
+    function canCreateWorkerAdvance(advanceId) {
+      let u = getUserData();
+      let d = incoming();
+      return u.isActive == true &&
+        u.orgId == d.orgId &&
+        d.createdBy == request.auth.uid &&
+        d.createdByRole == u.role && (
+          u.role == 'manager' ||
+          (u.role == 'branch_manager' && userHasSingleAssignedBranch(u, d.branchId))
+        ) &&
+        d.keys().hasOnly([
+          'id', 'orgId', 'workerId', 'workerNameSnapshot', 'workerEmployeeNumberSnapshot',
+          'branchId', 'branchNameSnapshot', 'amount', 'amountHalalas', 'date', 'yearMonth',
+          'paymentMethod', 'reason', 'notes', 'attachmentIds', 'proofAttachment', 'status',
+          'payrollSettledRunId', 'payrollSettledYearMonth',
+          'createdBy', 'createdByName', 'createdByRole', 'createdAt', 'updatedAt'
+        ]) &&
+        d.id == advanceId &&
+        reqStr1(d.workerNameSnapshot, 120, d.branchNameSnapshot, 120, d.createdByName, 120) &&
+        optStr(d, 'workerEmployeeNumberSnapshot', 40) &&
+        hasValidAdvanceCore(d) &&
+        (!('attachmentIds' in d) || (d.attachmentIds is list && d.attachmentIds.size() == 0)) &&
+        (!('proofAttachment' in d) || d.proofAttachment == null || isWpProof(d.proofAttachment, u.role == 'manager')) &&
+        d.status == 'active' &&
+        d.get('payrollSettledRunId', null) == null &&
+        d.get('payrollSettledYearMonth', null) == null &&
+        isWpTs(d.createdAt) &&
+        isWpTs(d.updatedAt) &&
+        isOrgSubActiveFast(d.orgId) &&
+        isWpActiveBranch(d.branchId, d.orgId) &&
+        isWpActiveWorkerInBranch(d.workerId, d.orgId, d.branchId);
+    }
+
+    function matchesParentPayrollRunAfter(runId, targetOrgId, targetYearMonth, expectedStatus) {
+      let r = dAfter('payrollRuns', runId);
+      return r.orgId == targetOrgId &&
+        r.yearMonth == targetYearMonth &&
+        r.status == expectedStatus;
+    }
+
+    function isWpActorReason(d, byVal, nameK, atVal, reasonVal, minR, maxR) {
+      return byVal == request.auth.uid &&
+        optStr(d, nameK, 120) &&
+        isWpTs(atVal) &&
+        reqStr(reasonVal, minR, maxR);
+    }
+
+    function canUpdateWorkerAdvance(d, p) {
+      let ch = d.diff(p).affectedKeys();
+      return isWpOrgManager(p.orgId) &&
+        isWpTs(d.updatedAt) && (
+          ch.hasOnly(['proofAttachment', 'attachmentIds', 'updatedAt'])
+            ? isWpProofUpdate(d)
+            : (
+              p.status == 'active' &&
+              p.get('payrollSettledRunId', null) == null && (
+                ch.hasOnly(['payrollSettledRunId', 'payrollSettledYearMonth', 'updatedAt'])
+                  ? (
+                    isValidId(d.payrollSettledRunId) &&
+                    isValidYearMonth(d.payrollSettledYearMonth) &&
+                    matchesParentPayrollRunAfter(d.payrollSettledRunId, p.orgId, d.payrollSettledYearMonth, 'approved')
+                  )
+                  : d.status == 'cancelled'
+                    ? (
+                      ch.hasOnly(['status', 'cancelledBy', 'cancelledByName', 'cancelledAt', 'cancellationReason', 'updatedAt']) &&
+                      isWpActorReason(d, d.cancelledBy, 'cancelledByName', d.cancelledAt, d.cancellationReason, 3, 300)
+                    )
+                    : (
+                      d.status == 'active' &&
+                      ch.hasOnly([
+                        'amount', 'amountHalalas', 'date', 'yearMonth', 'paymentMethod', 'reason', 'notes',
+                        'editedBy', 'editedByName', 'editedAt', 'editReason', 'updatedAt'
+                      ]) &&
+                      hasValidAdvanceCore(d) &&
+                      isWpActorReason(d, d.editedBy, 'editedByName', d.editedAt, d.editReason, 3, 300)
+                    )
+              )
+            )
+        );
+    }
+
+    // 2. Worker Advances Collection (`workerAdvances/{advanceId}`)
+    match /workerAdvances/{advanceId} {
+      allow get: if isAuthId(advanceId) &&
+        resource != null &&
+        canReadWpTenantDoc(true, false);
+
+      allow list: if isSignedIn() &&
+        canReadWpTenantDoc(false, false);
+
+      allow create: if isAuthId(advanceId) &&
+        canCreateWorkerAdvance(advanceId);
+
+      allow update: if isAuthId(advanceId) &&
+        canUpdateWorkerAdvance(incoming(), existing());
+
+      // Advances are never hard-deleted (soft-cancelled only)
+      allow delete: if false;
+    }
+
+    function isWpAdditionCategory(c) {
+      return c in ['performance_bonus', 'transport_allowance', 'housing_allowance', 'extra_allowance', 'exceptional_bonus', 'custom'];
+    }
+
+    function isValidAdditionSchedule(d) {
+      return (!('targetYearMonth' in d) || d.targetYearMonth == null || isValidYearMonth(d.targetYearMonth)) &&
+        (!('startYearMonth' in d) || d.startYearMonth == null || isValidYearMonth(d.startYearMonth)) &&
+        (!('endYearMonth' in d) || d.endYearMonth == null || isValidYearMonth(d.endYearMonth)) && (
+          d.recurrence == 'one_time'
+            ? (d.get('targetYearMonth', null) is string && isValidYearMonth(d.targetYearMonth))
+            : (
+              d.get('startYearMonth', null) is string &&
+              isValidYearMonth(d.startYearMonth) &&
+              (d.get('endYearMonth', null) == null || d.endYearMonth >= d.startYearMonth)
+            )
+        );
+    }
+
+    function canCreateWorkerAddition(additionId, d) {
+      return isWpOrgManager(d.orgId) &&
+        d.keys().hasOnly([
+          'id', 'orgId', 'workerId', 'workerNameSnapshot', 'category', 'label',
+          'recurrence', 'amount', 'amountHalalas',
+          'targetYearMonth', 'startYearMonth', 'endYearMonth',
+          'status', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        d.id == additionId &&
+        reqStr(d.workerNameSnapshot, 1, 120) &&
+        isWpAdditionCategory(d.category) &&
+        reqStr(d.label, 2, 120) &&
+        d.recurrence in ['one_time', 'monthly_recurring'] &&
+        okHPos(d.amount, d.amountHalalas) &&
+        isValidAdditionSchedule(d) &&
+        d.status == 'active' &&
+        optStr(d, 'notes', 500) &&
+        d.createdBy == request.auth.uid &&
+        reqStr(d.createdByName, 1, 120) &&
+        isWpTs(d.createdAt) &&
+        isWpTs(d.updatedAt) &&
+        isValidId(d.workerId) &&
+        dGet('workers', d.workerId).orgId == d.orgId;
+    }
+
+    function canUpdateWorkerAddition(d, p) {
+      let ch = d.diff(p).affectedKeys();
+      return isWpOrgManager(p.orgId) &&
+        d.get('updatedBy', '') == request.auth.uid &&
+        optStr(d, 'updatedByName', 120) &&
+        optStr(d, 'lastChangeReason', 300) &&
+        isWpTs(d.updatedAt) && (
+          ch.hasOnly(['status', 'endYearMonth', 'updatedAt', 'updatedBy', 'updatedByName', 'lastChangeReason'])
+            ? (d.status in ['active', 'stopped', 'cancelled'] && isValidAdditionSchedule(d))
+            : (
+              ch.hasOnly([
+                'category', 'label', 'amount', 'amountHalalas',
+                'targetYearMonth', 'startYearMonth', 'endYearMonth',
+                'notes', 'updatedAt', 'updatedBy', 'updatedByName', 'lastChangeReason'
+              ]) &&
+              isWpAdditionCategory(d.category) &&
+              reqStr(d.label, 2, 120) &&
+              okHPos(d.amount, d.amountHalalas) &&
+              isValidAdditionSchedule(d) &&
+              optStr(d, 'notes', 500)
+            )
+        );
+    }
+
+    // 3. Worker Additions Collection (`workerAdditions/{additionId}`)
+    match /workerAdditions/{additionId} {
+      allow get: if isAuthId(additionId) &&
+        resource != null &&
+        isWpOrgManager(existing().orgId);
+
+      allow list: if isSignedIn() &&
+        isWpOrgManagerForList(existing().orgId);
+
+      allow create: if isAuthId(additionId) &&
+        canCreateWorkerAddition(additionId, incoming());
+
+      allow update: if isAuthId(additionId) &&
+        canUpdateWorkerAddition(incoming(), existing());
+
+      allow delete: if false;
+    }
+
+    function wpRunTotalKeys() {
+      return [
+        'totalBaseSalary', 'totalBaseSalaryHalalas',
+        'totalAdditions', 'totalAdditionsHalalas',
+        'totalAdvances', 'totalAdvancesHalalas',
+        'totalCarryOverIn', 'totalCarryOverInHalalas',
+        'totalGrossEntitlement', 'totalGrossEntitlementHalalas',
+        'totalDeductions', 'totalDeductionsHalalas',
+        'totalNetPayable', 'totalNetPayableHalalas',
+        'totalCarryOverOut', 'totalCarryOverOutHalalas',
+        'totalRemaining', 'totalRemainingHalalas'
+      ];
+    }
+
+    function isValidPayrollRunTotals(d) {
+      return d.workersCount is int && d.workersCount >= 0 && d.workersCount <= 5000 &&
+        okHnn3(d.totalBaseSalary, d.totalBaseSalaryHalalas, d.totalAdditions, d.totalAdditionsHalalas, d.totalAdvances, d.totalAdvancesHalalas) &&
+        okHnn3(d.totalCarryOverIn, d.totalCarryOverInHalalas, d.totalGrossEntitlement, d.totalGrossEntitlementHalalas, d.totalDeductions, d.totalDeductionsHalalas) &&
+        okHnn3(d.totalNetPayable, d.totalNetPayableHalalas, d.totalCarryOverOut, d.totalCarryOverOutHalalas, d.totalPaid, d.totalPaidHalalas) &&
+        okH(d.totalRemaining, d.totalRemainingHalalas) &&
+        d.totalGrossEntitlementHalalas <= 100000000000 &&
+        d.totalGrossEntitlementHalalas == d.totalBaseSalaryHalalas + d.totalAdditionsHalalas &&
+        d.totalNetPayableHalalas == d.totalGrossEntitlementHalalas - d.totalDeductionsHalalas &&
+        d.totalPaidHalalas <= d.totalNetPayableHalalas &&
+        d.totalRemainingHalalas == d.totalNetPayableHalalas - d.totalPaidHalalas;
+    }
+
+    function canGetNonExistentPayrollRun(runId) {
+      return isWpManagerSelf() &&
+        runId.matches('^prun_' + getUserData().orgId.replace('[^a-zA-Z0-9]', '') + '_\\d{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function canCreatePayrollRun(runId, d) {
+      return isWpOrgManager(d.orgId) &&
+        d.keys().hasOnly(wpRunTotalKeys().concat([
+          'id', 'orgId', 'yearMonth', 'status', 'workersCount',
+          'totalPaid', 'totalPaidHalalas',
+          'generatedBy', 'generatedByName', 'generatedAt', 'updatedAt'
+        ])) &&
+        d.id == runId &&
+        runId.matches('^prun_[a-zA-Z0-9]+_\\d{4}-(0[1-9]|1[0-2])$') &&
+        isValidYearMonth(d.yearMonth) &&
+        d.status == 'draft' &&
+        d.totalPaidHalalas == 0 &&
+        d.generatedBy == request.auth.uid &&
+        reqStr(d.generatedByName, 1, 120) &&
+        isWpTs(d.generatedAt) &&
+        isWpTs(d.updatedAt) &&
+        isValidPayrollRunTotals(d);
+    }
+
+    function canUpdatePayrollRun(d, p) {
+      let ch = d.diff(p).affectedKeys();
+      return isWpOrgManager(p.orgId) &&
+        isWpTs(d.updatedAt) && (
+          p.status == 'draft'
+            ? (
+              d.status == 'draft'
+                ? (
+                  d.totalPaidHalalas == 0 &&
+                  ch.hasOnly(wpRunTotalKeys().concat(['workersCount', 'totalPaid', 'totalPaidHalalas', 'updatedAt'])) &&
+                  isValidPayrollRunTotals(d)
+                )
+                : (
+                  d.status == 'approved' &&
+                  d.approvedBy == request.auth.uid &&
+                  reqStr(d.approvedByName, 1, 120) &&
+                  isWpTs(d.approvedAt) &&
+                  ch.hasOnly(wpRunTotalKeys().concat([
+                    'status', 'workersCount', 'totalPaid', 'totalPaidHalalas',
+                    'approvedBy', 'approvedByName', 'approvedAt', 'updatedAt'
+                  ])) &&
+                  isValidPayrollRunTotals(d)
+                )
+            )
+            : (
+              d.status == 'approved' && (
+                ch.hasOnly(['totalPaid', 'totalPaidHalalas', 'totalRemaining', 'totalRemainingHalalas', 'updatedAt'])
+                  ? (
+                    okH(d.totalPaid, d.totalPaidHalalas) &&
+                    okH(d.totalRemaining, d.totalRemainingHalalas) &&
+                    d.totalPaidHalalas <= p.totalNetPayableHalalas &&
+                    d.totalRemainingHalalas == p.totalNetPayableHalalas - d.totalPaidHalalas
+                  )
+                  : (
+                    ch.hasOnly(wpRunTotalKeys().concat(['updatedAt'])) &&
+                    isValidPayrollRunTotals(d)
+                  )
+              )
+            )
+        );
+    }
+
+    // 4. Monthly Payroll Runs Collection (`payrollRuns/{runId}`)
+    match /payrollRuns/{runId} {
+      allow get: if isAuthId(runId) && (
+        resource == null
+          ? canGetNonExistentPayrollRun(runId)
+          : isWpOrgManager(existing().orgId)
+      );
+
+      allow list: if isSignedIn() &&
+        isWpOrgManagerForList(existing().orgId);
+
+      allow create: if isAuthId(runId) &&
+        canCreatePayrollRun(runId, incoming());
+
+      allow update: if isAuthId(runId) &&
+        canUpdatePayrollRun(incoming(), existing());
+
+      allow delete: if false;
+    }
+
+    function wpItemMathKeys() {
+      return [
+        'baseSalary', 'baseSalaryHalalas',
+        'additionsTotal', 'additionsTotalHalalas',
+        'advancesTotal', 'advancesTotalHalalas',
+        'carryOverIn', 'carryOverInHalalas',
+        'grossEntitlement', 'grossEntitlementHalalas',
+        'totalObligations', 'totalObligationsHalalas',
+        'deductedAmount', 'deductedAmountHalalas',
+        'netPayable', 'netPayableHalalas',
+        'carryOverOut', 'carryOverOutHalalas',
+        'remainingPayable', 'remainingPayableHalalas'
+      ];
+    }
+
+    function wpDisbStatus(netH, paidH) {
+      return (netH == 0 || paidH == netH) ? 'paid' : (paidH == 0 ? 'unpaid' : 'partially_paid');
+    }
+
+    function isValidPayrollItemMath(d) {
+      let b = d.baseSalaryHalalas;
+      let ad = d.additionsTotalHalalas;
+      let av = d.advancesTotalHalalas;
+      let ci = d.carryOverInHalalas;
+      let g = d.grossEntitlementHalalas;
+      let ob = d.totalObligationsHalalas;
+      let de = d.deductedAmountHalalas;
+      let np = d.netPayableHalalas;
+      let co = d.carryOverOutHalalas;
+      let pa = d.paidAmountHalalas;
+      let rm = d.remainingPayableHalalas;
+      return b is int && b >= 0 &&
+        ad is int && ad >= 0 &&
+        av is int && av >= 0 &&
+        ci is int && ci >= 0 &&
+        pa is int && pa >= 0 &&
+        g is int && g <= 100000000000 &&
+        ob is int && ob <= 100000000000 &&
+        de is int && np is int && co is int && rm is int &&
+        g == b + ad &&
+        ob == av + ci &&
+        de == (g < ob ? g : ob) &&
+        np == g - de &&
+        co == ob - de &&
+        pa <= np &&
+        rm == np - pa &&
+        okH3(d.baseSalary, b, d.additionsTotal, ad, d.advancesTotal, av) &&
+        okH3(d.carryOverIn, ci, d.grossEntitlement, g, d.totalObligations, ob) &&
+        okH3(d.deductedAmount, de, d.netPayable, np, d.carryOverOut, co) &&
+        okH2(d.paidAmount, pa, d.remainingPayable, rm) &&
+        d.disbursementStatus == wpDisbStatus(np, pa);
+    }
+
+    function isValidDraftPayrollItem(itemId, d) {
+      return d.keys().hasOnly(wpItemMathKeys().concat([
+          'id', 'runId', 'orgId', 'yearMonth', 'workerId',
+          'workerNameSnapshot', 'employeeNumberSnapshot', 'branchIdSnapshot', 'branchNameSnapshot',
+          'workerStatusSnapshot', 'status',
+          'additionsSnapshot', 'advancesSnapshot',
+          'carryOverSourceItemId', 'carryOverSourceYearMonth',
+          'paidAmount', 'paidAmountHalalas',
+          'disbursementStatus', 'createdAt', 'updatedAt'
+        ])) &&
+        d.id == itemId &&
+        itemId.matches('^pitem_[a-zA-Z0-9]+_\\d{4}-(0[1-9]|1[0-2])_[a-zA-Z0-9]+$') &&
+        isValidYearMonth(d.yearMonth) &&
+        reqStr1(d.workerId, 128, d.workerNameSnapshot, 120, d.employeeNumberSnapshot, 40) &&
+        reqStr(d.branchIdSnapshot, 1, 128) &&
+        reqStr(d.branchNameSnapshot, 1, 120) &&
+        d.workerStatusSnapshot in ['active', 'suspended', 'terminated'] &&
+        d.status == 'draft' &&
+        d.paidAmountHalalas == 0 &&
+        d.additionsSnapshot is list && d.additionsSnapshot.size() <= 100 &&
+        d.advancesSnapshot is list && d.advancesSnapshot.size() <= 200 &&
+        (!('carryOverSourceItemId' in d) || d.carryOverSourceItemId == null || d.carryOverSourceItemId is string) &&
+        (!('carryOverSourceYearMonth' in d) || d.carryOverSourceYearMonth == null || isValidYearMonth(d.carryOverSourceYearMonth)) &&
+        isWpTs(d.createdAt) &&
+        isWpTs(d.updatedAt) &&
+        isValidPayrollItemMath(d);
+    }
+
+    function canCreatePayrollItem(itemId, d) {
+      return isWpOrgManager(d.orgId) &&
+        isValidDraftPayrollItem(itemId, d) &&
+        matchesParentPayrollRunAfter(d.runId, d.orgId, d.yearMonth, 'draft');
+    }
+
+    function canUpdatePayrollItem(itemId, d, p) {
+      let ch = d.diff(p).affectedKeys();
+      return isWpOrgManager(p.orgId) &&
+        isWpTs(d.updatedAt) && (
+          p.status == 'draft'
+            ? (
+              d.status == 'draft'
+                ? (
+                  d.id == p.id && d.runId == p.runId && d.orgId == p.orgId &&
+                  d.yearMonth == p.yearMonth && d.workerId == p.workerId &&
+                  isValidDraftPayrollItem(itemId, d) &&
+                  matchesParentPayrollRunAfter(p.runId, p.orgId, p.yearMonth, 'draft')
+                )
+                : (
+                  d.status == 'approved' &&
+                  ch.hasOnly(['status', 'approvedAt', 'updatedAt']) &&
+                  isWpTs(d.approvedAt) &&
+                  matchesParentPayrollRunAfter(p.runId, p.orgId, p.yearMonth, 'approved')
+                )
+            )
+            : (
+              d.status == 'approved' && (
+                ch.hasOnly(['paidAmount', 'paidAmountHalalas', 'remainingPayable', 'remainingPayableHalalas', 'disbursementStatus', 'updatedAt'])
+                  ? (
+                    okH(d.paidAmount, d.paidAmountHalalas) &&
+                    okH(d.remainingPayable, d.remainingPayableHalalas) &&
+                    d.paidAmountHalalas <= p.netPayableHalalas &&
+                    d.remainingPayableHalalas == p.netPayableHalalas - d.paidAmountHalalas &&
+                    d.disbursementStatus == wpDisbStatus(p.netPayableHalalas, d.paidAmountHalalas)
+                  )
+                  : (
+                    ch.hasOnly(wpItemMathKeys().concat([
+                      'disbursementStatus', 'isAdminCorrected', 'correctionCount', 'lastCorrectionReason',
+                      'lastCorrectedBy', 'lastCorrectedByName', 'lastCorrectedAt', 'updatedAt'
+                    ])) &&
+                    d.isAdminCorrected == true &&
+                    d.correctionCount == p.get('correctionCount', 0) + 1 &&
+                    d.correctionCount <= 1000 &&
+                    isWpActorReason(d, d.lastCorrectedBy, 'lastCorrectedByName', d.lastCorrectedAt, d.lastCorrectionReason, 5, 500) &&
+                    isValidPayrollItemMath(d)
+                  )
+              )
+            )
+        );
+    }
+
+    // 5. Payroll Items Collection (`payrollItems/{itemId}`)
+    match /payrollItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) &&
+        resource != null &&
+        isWpOrgManager(existing().orgId);
+
+      allow list: if isSignedIn() &&
+        isWpOrgManagerForList(existing().orgId);
+
+      allow create: if isSignedIn() && isValidId(itemId) &&
+        canCreatePayrollItem(itemId, incoming());
+
+      allow update: if isSignedIn() && isValidId(itemId) &&
+        canUpdatePayrollItem(itemId, incoming(), existing());
+
+      allow delete: if false;
+    }
+
+    function matchesApprovedPayrollItemForPayment(d) {
+      let itemBefore = dGet('payrollItems', d.payrollItemId);
+      let itemAfter = dAfter('payrollItems', d.payrollItemId);
+      return itemBefore.orgId == d.orgId &&
+        itemBefore.runId == d.runId &&
+        itemBefore.workerId == d.workerId &&
+        itemBefore.yearMonth == d.yearMonth &&
+        itemBefore.status == 'approved' &&
+        itemAfter.paidAmountHalalas == itemBefore.paidAmountHalalas + d.amountHalalas;
+    }
+
+    function matchesPayrollItemReversal(prevPayment) {
+      let itemBefore = dGet('payrollItems', prevPayment.payrollItemId);
+      let itemAfter = dAfter('payrollItems', prevPayment.payrollItemId);
+      return itemBefore.orgId == prevPayment.orgId &&
+        itemBefore.status == 'approved' &&
+        itemAfter.paidAmountHalalas <= itemBefore.paidAmountHalalas;
+    }
+
+    function canGetNonExistentIdemPayment(paymentId) {
+      return isWpManagerSelf() &&
+        paymentId.matches('^ppay_idem_[0-9a-f]{16}$');
+    }
+
+    function canCreatePayrollPayment(paymentId, d) {
+      return isWpOrgManager(d.orgId) &&
+        d.keys().hasOnly([
+          'id', 'orgId', 'runId', 'payrollItemId', 'yearMonth', 'workerId',
+          'workerNameSnapshot', 'branchIdSnapshot', 'branchNameSnapshot',
+          'amount', 'amountHalalas', 'paymentDate', 'paymentMethod', 'notes',
+          'attachmentIds', 'proofAttachment', 'clientRequestKey', 'status',
+          'recordedBy', 'recordedByName', 'recordedAt'
+        ]) &&
+        d.id == paymentId &&
+        isValidId3(d.runId, d.payrollItemId, d.workerId) &&
+        isValidId(d.branchIdSnapshot) &&
+        isValidYearMonth(d.yearMonth) &&
+        reqStr1(d.workerNameSnapshot, 120, d.branchNameSnapshot, 120, d.recordedByName, 120) &&
+        okHPos(d.amount, d.amountHalalas) &&
+        isValidCalendarDate(d.paymentDate) &&
+        d.paymentMethod in ['cash', 'bank_transfer'] &&
+        optStr(d, 'notes', 500) &&
+        isWpProofUpdate(d) &&
+        (!('clientRequestKey' in d) || reqStr(d.clientRequestKey, 1, 120)) &&
+        d.status == 'recorded' &&
+        d.recordedBy == request.auth.uid &&
+        isWpTs(d.recordedAt) &&
+        matchesApprovedPayrollItemForPayment(d);
+    }
+
+    function canUpdatePayrollPayment(d, p) {
+      let ch = d.diff(p).affectedKeys();
+      return isWpOrgManager(p.orgId) && (
+        ch.hasOnly(['proofAttachment', 'attachmentIds'])
+          ? isWpProofUpdate(d)
+          : (
+            p.status == 'recorded' &&
+            d.status == 'reversed' &&
+            ch.hasOnly(['status', 'reversedBy', 'reversedByName', 'reversedAt', 'reversalReason']) &&
+            isWpActorReason(d, d.reversedBy, 'reversedByName', d.reversedAt, d.reversalReason, 3, 300) &&
+            matchesPayrollItemReversal(p)
+          )
+      );
+    }
+
+    // 6. Payroll Payments Collection (`payrollPayments/{paymentId}`)
+    match /payrollPayments/{paymentId} {
+      allow get: if isAuthId(paymentId) && (
+        resource == null
+          ? canGetNonExistentIdemPayment(paymentId)
+          : isWpOrgManager(existing().orgId)
+      );
+
+      allow list: if isSignedIn() &&
+        isWpOrgManagerForList(existing().orgId);
+
+      allow create: if isAuthId(paymentId) &&
+        canCreatePayrollPayment(paymentId, incoming());
+
+      allow update: if isAuthId(paymentId) &&
+        canUpdatePayrollPayment(incoming(), existing());
+
+      // Payments are never hard-deleted (reversed only)
+      allow delete: if false;
+    }
+
+    function matchesBranchManagerAdvanceAuditAfter(d) {
+      let adv = dAfter('workerAdvances', d.targetId);
+      return adv.orgId == d.orgId &&
+        adv.branchId == d.branchId &&
+        adv.createdBy == request.auth.uid;
+    }
+
+    function canCreatePayrollAuditLog(logId) {
+      let u = getUserData();
+      let d = incoming();
+      return u.isActive == true &&
+        u.orgId == d.orgId &&
+        u.role == d.actorRole &&
+        d.keys().hasOnly([
+          'id', 'orgId', 'actorId', 'actorName', 'actorRole',
+          'action', 'targetType', 'targetId', 'workerId', 'branchId', 'yearMonth',
+          'reason', 'previousValues', 'newValues', 'details', 'timestamp'
+        ]) &&
+        d.id == logId &&
+        d.actorId == request.auth.uid &&
+        reqStr(d.actorName, 1, 120) &&
+        d.actorRole in ['manager', 'branch_manager'] &&
+        d.action in [
+          'WORKER_CREATED', 'WORKER_UPDATED', 'WORKER_BRANCH_TRANSFERRED', 'WORKER_STATUS_CHANGED',
+          'WORKER_ADVANCE_RECORDED', 'WORKER_ADVANCE_UPDATED', 'WORKER_ADVANCE_CANCELLED',
+          'WORKER_ADVANCE_PROOF_SYNCED', 'WORKER_ADVANCE_PROOF_TRASHED',
+          'WORKER_ADDITION_CREATED', 'WORKER_ADDITION_UPDATED', 'WORKER_ADDITION_STOPPED', 'WORKER_ADDITION_CANCELLED',
+          'PAYROLL_RUN_DRAFT_GENERATED', 'PAYROLL_RUN_APPROVED', 'PAYROLL_ITEM_ADMIN_CORRECTED',
+          'PAYROLL_PAYMENT_RECORDED', 'PAYROLL_PAYMENT_REVERSED',
+          'PAYROLL_PAYMENT_PROOF_SYNCED', 'PAYROLL_PAYMENT_PROOF_TRASHED'
+        ] &&
+        d.targetType in ['worker', 'worker_advance', 'worker_addition', 'payroll_run', 'payroll_item', 'payroll_payment'] &&
+        isValidId(d.targetId) &&
+        (!('workerId' in d) || isValidId(d.workerId)) &&
+        (!('branchId' in d) || isValidId(d.branchId)) &&
+        (!('yearMonth' in d) || isValidYearMonth(d.yearMonth)) &&
+        optStr(d, 'reason', 500) &&
+        (!('previousValues' in d) || d.previousValues is map) &&
+        (!('newValues' in d) || d.newValues is map) &&
+        reqStr(d.details, 5, 1000) &&
+        isWpTs(d.timestamp) &&
+        isOrgSubActiveFast(d.orgId) && (
+          u.role == 'manager' ||
+          (
+            u.role == 'branch_manager' &&
+            d.action == 'WORKER_ADVANCE_RECORDED' &&
+            d.targetType == 'worker_advance' &&
+            'branchId' in d &&
+            userHasSingleAssignedBranch(u, d.branchId) &&
+            matchesBranchManagerAdvanceAuditAfter(d)
+          )
+        );
+    }
+
+    // 7. Payroll Audit Logs Collection (`payrollAuditLogs/{logId}`) — Strictly Append-Only & Immutable
+    match /payrollAuditLogs/{logId} {
+      allow get: if isAuthId(logId) &&
+        resource != null &&
+        isWpOrgManager(existing().orgId);
+
+      allow list: if isSignedIn() &&
+        isWpOrgManagerForList(existing().orgId);
+
+      allow create: if isAuthId(logId) &&
+        canCreatePayrollAuditLog(logId);
+
+      // STRICT IMMUTABILITY: No one (including Manager or Super Admin) can ever update or delete payroll audit logs
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,132 @@
+name: Archive Engine & Firestore Rules Emulator Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - test/archive-engine-rules
+  pull_request:
+    paths:
+      - 'src/types/archive.ts'
+      - 'src/utils/archiveIntegrity.ts'
+      - 'src/services/archive*.ts'
+      - 'src/components/archive/**'
+      - 'src/tests/centralArchiveEngine.test.ts'
+      - 'src/tests/archiveEngineEmulatorRules.test.ts'
+      - 'firestore.archive-engine.*'
+      - 'firebase.emulator.archive.test.json'
+      - 'scripts/run-emulator-tests.mjs'
+      - '.github/workflows/archive-engine-emulator-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-archive-and-rules:
+    name: Build, Unit Tests & Java 21 Firestore Emulator Rules (No Deploy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Setup Java (Temurin 21 for Firebase Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Verify Java & Node Versions
+        run: |
+          java -version
+          node -v
+          npm -v
+
+      - name: Install Dependencies
+        id: install_deps
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci || npm install
+          else
+            npm install
+          fi
+
+      - name: Install Firebase CLI
+        id: install_cli
+        run: npm install -g firebase-tools
+
+      - name: Verify Untouched Rules SHA-256 Fingerprints
+        run: |
+          set -e
+          check_hash() {
+            local file="$1"
+            local expected="$2"
+            local actual
+            actual="$(sha256sum "$file" | awk '{print $1}')"
+            echo "$file -> $actual"
+            if [ "$actual" != "$expected" ]; then
+              echo "HASH MISMATCH for $file (expected $expected)"
+              exit 1
+            fi
+          }
+          check_hash "firestore.rules" "f7f662564509e26dea7fc5cb0ed5a65fac37495b5fd3c5b142de7d31ad14a26e"
+          check_hash "firestore.rules.phase1.candidate" "acdc1c0dc74fee418cb6bb69a179d1e8a8dd372ea3927063048610d2f3b949d9"
+          check_hash "firestore.workers-payroll.phase1.merged.rules" "0a7ec3ee5d9118fc481e1d3e7e9f7e610ebfe89fdf99781080ca55ecc1241639"
+          sha256sum firestore.archive-engine.candidate.rules firestore.archive-engine.snippet.rules
+
+      - name: Verify Emulator Suite Inventory (1 Candidate + 23 Existing = 24)
+        run: node scripts/run-emulator-tests.mjs --list
+
+      - name: TypeScript Type Check
+        run: npm run lint
+
+      - name: Production Build Verification (No Deploy)
+        run: npm run build
+
+      - name: Run All Non-Emulator Unit Tests
+        run: |
+          set -e
+          for f in $(ls src/tests/*.test.ts | grep -iv emulator | sort); do
+            echo "=== Running $f ==="
+            npx --no-install tsx "$f"
+          done
+
+      - name: Run Candidate Archive Rules Emulator Suite (1/24, No Deploy)
+        id: emu_candidate
+        continue-on-error: true
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8088
+        run: |
+          firebase emulators:exec \
+            --config firebase.emulator.archive.test.json \
+            --only firestore \
+            --project scenic-proton-s3kqt \
+            "node scripts/run-emulator-tests.mjs candidate"
+
+      - name: Run Existing Firestore Rules Emulator Suites (23/24, No Deploy)
+        id: emu_existing
+        if: ${{ !cancelled() && steps.install_deps.outcome == 'success' && steps.install_cli.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8088
+        run: |
+          firebase emulators:exec \
+            --config firebase.emulator.test.json \
+            --only firestore \
+            --project scenic-proton-s3kqt \
+            "node scripts/run-emulator-tests.mjs existing"
+
+      - name: Enforce All 24 Emulator Suites Passed
+        if: ${{ !cancelled() && steps.install_deps.outcome == 'success' && steps.install_cli.outcome == 'success' }}
+        run: |
+          echo "Candidate suite outcome: ${{ steps.emu_candidate.outcome }}"
+          echo "Existing 23 suites outcome: ${{ steps.emu_existing.outcome }}"
+          if [ "${{ steps.emu_candidate.outcome }}" != "success" ] || [ "${{ steps.emu_existing.outcome }}" != "success" ]; then
+            echo "ERROR: One or more of the 24 Firestore Emulator suites failed. See summary table above."
+            exit 1
+          fi
